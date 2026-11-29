@@ -521,9 +521,6 @@
     LighthouseAudio.playDiscoveryChime();
     showDiscoveryModal(data.eyebrow, data.title, data.body);
   }
-    LighthouseAudio.playDiscoveryChime();
-    showDiscoveryModal(data.eyebrow, data.title, data.body);
-  }
 
   // ══════════════════════════════════════════════════════════════
   // FLOOR 4: ANALOG RADIO TUNER LOGIC
