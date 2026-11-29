@@ -1,0 +1,8 @@
+# Netlify configuration for The Last Lighthouse
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404

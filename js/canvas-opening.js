@@ -173,10 +173,10 @@
     const lhX = W * 0.5;
     const groundY = H * 0.72; // horizon
 
-    // Tower body — narrows towards top
-    const baseW  = W * 0.028;
-    const topW   = W * 0.016;
-    const towerH = H * 0.34;
+    // Tower body — narrows towards top (with mobile minimums)
+    const baseW  = Math.max(W * 0.028, 16);
+    const topW   = Math.max(W * 0.016, 9);
+    const towerH = Math.max(H * 0.34, 150);
     const topY   = groundY - towerH;
 
     const gradient = ctx.createLinearGradient(lhX - baseW, topY, lhX + baseW, topY);

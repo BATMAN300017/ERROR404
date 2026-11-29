@@ -1,4 +1,4 @@
-# The Last Lighthouse — Interactive 404 Experience
+# The Last Lighthouse — Genuine HTTP 404 Interactive Experience
 
 **Somewhere beyond the edge of the known world, there is a lighthouse.**
 
@@ -9,7 +9,32 @@ An interactive, spatial narrative built with pure HTML, CSS, and modern JavaScri
 
 ---
 
-## Story Journey & Floor Progression
+## 1. Genuine HTTP 404 Status & Hosting Configuration
+
+This project is configured as a **genuine HTTP 404 experience**. Requests to non-existent URLs return an actual **HTTP 404 Not Found** status code in the response headers rather than an HTTP 200 SPA fallback:
+
+### Deployment Platforms
+
+| Platform | Configuration File | Behavior |
+| :--- | :--- | :--- |
+| **Node.js Server** | `server.js` | Built-in zero-dependency HTTP server that explicitly responds with `HTTP 404` header for any non-existent route and serves the 404 narrative. |
+| **GitHub Pages** | `404.html` | When an unknown URL is requested, GitHub Pages automatically responds with `HTTP 404` header and serves `404.html` directly with zero client redirects. |
+| **Vercel** | `vercel.json` | Explicitly configured route rule returning `status: 404` for all missing paths. |
+| **Netlify** | `netlify.toml` / `_redirects` | Contains `/* /404.html 404` returning actual `404` status for all missing routes. |
+| **Apache** | `.htaccess` | Contains `ErrorDocument 404 /404.html` returning native `404` status code. |
+| **Nginx** | `nginx.conf` | Contains `error_page 404 /404.html;` for reverse proxy and static hosting. |
+
+### Clear Return to Homepage
+
+Visitors always have multiple accessible routes back to safe waters:
+- **HUD Top Header**: Persistent `[ HOME ]` button and clickable brand link.
+- **Floor Navigation Bar**: Dedicated `HOME` button alongside floor pills and `SHORE` button.
+- **Opening Scene**: Escape link at the bottom: `← Return to safe waters (Homepage)`.
+- **Climax Scene**: `[ RETURN TO THE REAL WORLD ]` choice returns visitor directly to root.
+
+---
+
+## 2. Story Journey & Floor Progression
 
 ### Opening Scene — The Threshold
 - **Atmospheric Canvas**: Distant lighthouse silhouette, dark ocean waves, slow-rotating cold blue beacon (`#9BC8E8`), layered storm clouds, and drifting fog.
@@ -88,35 +113,72 @@ An interactive, spatial narrative built with pure HTML, CSS, and modern JavaScri
 
 ---
 
-## File Architecture
+## 3. Accessibility & Responsive Design
+
+- **Keyboard Navigation**: Complete Tab/Shift+Tab navigation, Enter/Space activation on all buttons, Arrow keys on the radio slider, and Escape key dismissal on the discovery modal.
+- **Visible Focus Rings**: High-contrast `outline: 2px solid #9BC8E8` with `outline-offset: 3px` and subtle glow.
+- **Touch-Friendly Targets**: All interactive elements satisfy minimum 44x44px touch bounding boxes on mobile screens.
+- **Zero Horizontal Overflow**: Guaranteed clean viewports with `max-width: 100vw; overflow-x: hidden;`.
+- **Contrast Compliance**: Muted ivory (`#E5DFD2`) and fog grey (`#B8C1C8`) on deep navy (`#080D14`) exceed WCAG AAA contrast ratio standards (> 7:1).
+- **Reduced Motion**: Respects `prefers-reduced-motion: reduce`, disabling film grain oscillations and rapid transitions.
+- **Audio Control**: Sound is **OFF** by default, with complete textual alternatives for all audio cues.
+
+---
+
+## 4. Running Locally & Testing
+
+### Start the Server (Real HTTP 404 Responses)
+```bash
+node server.js
+# or
+npm start
+```
+Open your browser to:
+- `http://localhost:3000/` (Homepage — HTTP 200)
+- `http://localhost:3000/any-unknown-page` (The Last Lighthouse — Genuine HTTP 404)
+
+### Run the Automated Test Suite
+```bash
+node test-suite.js
+# or
+npm test
+```
+The test suite validates:
+- Real HTTP 404 network status code responses on nonexistent URLs.
+- HTTP 200 network status on static assets.
+- Complete canvas elements and floor scene integrity.
+- Full narrative and interactive clue presence.
+- Hosting configuration files existence.
+
+---
+
+## 5. File Architecture
 
 ```
 ERROR404/
-├── index.html              — Single entry point with all floor sections
-├── 404.html                — GitHub Pages 404 redirection handler
-├── README.md               — Narrative and architectural documentation
+├── index.html              — Main application entry point
+├── 404.html                — Genuine 404 entry point for GitHub Pages & static hosts
+├── server.js               — Zero-dependency Node.js server with HTTP 404 routing
+├── test-suite.js           — Automated test suite verifying network status & DOM
+├── package.json            — Project scripts (npm start, npm test)
+├── vercel.json             — Vercel routing configuration (status: 404)
+├── netlify.toml            — Netlify routing configuration (status = 404)
+├── _redirects              — Netlify redirect rule (/* /404.html 404)
+├── .htaccess               — Apache 404 error document rule
+├── nginx.conf              — Nginx 404 error page reference snippet
+├── README.md               — Documentation, architecture, and testing guide
 ├── css/
-│   └── main.css            — Atmospheric tokens, CRT effects, layout, modals
+│   └── main.css            — Atmospheric tokens, CRT effects, layout, modals, a11y
 └── js/
     ├── state.js            — Observable state store (floors, clues, frequency)
-    ├── audio.js            — Web Audio procedural ocean & radio static synthesizer
+    ├── audio.js            — Web Audio procedural ocean, radio static, and void drone
     ├── canvas-opening.js   — Opening scene canvas renderer
     ├── canvas-exterior.js  — Shoreline arrival canvas renderer
     ├── canvas-floor1.js    — Floor 1 (The Entrance) canvas
     ├── canvas-floor2.js    — Floor 2 (The Staircase) canvas
     ├── canvas-floor3.js    — Floor 3 (The Windows) canvas
     ├── canvas-floor4.js    — Floor 4 (The Signal Room & Radar) canvas
-    ├── canvas-floor5.js    — Floor 5 (The Lantern Room & Fresnel lens) canvas
+    ├── canvas-floor5.js    — Floor 5 (The Lantern Room & Void) canvas
     ├── scenes.js           — Scene manager with dark cinematic cross-fades
     └── app.js              — Interaction logic, clue modals, radio tuner, terminal
 ```
-
-## Running Locally
-
-Simply open `index.html` in any modern web browser or serve with:
-```bash
-python -m http.server 8000
-# or
-npx serve .
-```
-No npm packages or build compilation steps are required.

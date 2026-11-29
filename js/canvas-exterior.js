@@ -101,10 +101,10 @@
     const lhX    = W * .50;
     const groundY = H * .62;   // horizon / rock base level
 
-    // Tower proportions — very tall, narrowing sharply
-    const baseW  = W * .085;   // wide base
-    const topW   = W * .030;   // narrow top
-    const towerH = H * .65;    // tall!
+    // Tower proportions — very tall, narrowing sharply (with mobile minimums)
+    const baseW  = Math.max(W * .085, 38);   // wide base
+    const topW   = Math.max(W * .030, 16);   // narrow top
+    const towerH = Math.max(H * .65, 260);    // tall!
     const topY   = groundY - towerH;
 
     // ── BEAM (draw first so tower silhouette sits over its base)

@@ -65,6 +65,20 @@ html, body {
   pointer-events: none;
 }
 
+.hud__brand-link {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  pointer-events: all;
+  transition: opacity 0.3s;
+}
+
+.hud__brand-link:hover {
+  opacity: 0.85;
+}
+
 .hud__title {
   font-family: var(--font-sans);
   font-size: clamp(.6rem, 1.1vw, .85rem);
@@ -83,6 +97,35 @@ html, body {
   text-transform: uppercase;
 }
 
+.hud__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  pointer-events: all;
+}
+
+.hud__home-btn {
+  text-decoration: none;
+  background: none;
+  border: 1px solid rgba(184, 193, 200, 0.2);
+  color: var(--fog);
+  font-family: var(--font-mono);
+  font-size: clamp(0.55rem, 0.8vw, 0.65rem);
+  letter-spacing: 0.18em;
+  padding: 0.45rem 0.8rem;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+}
+
+.hud__home-btn:hover {
+  border-color: var(--cold);
+  color: var(--cold);
+  background: rgba(155, 200, 232, 0.05);
+}
+
 .hud__sound {
   pointer-events: all;
   background: none;
@@ -90,6 +133,8 @@ html, body {
   color: var(--fog);
   width: 2.25rem;
   height: 2.25rem;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -317,6 +362,39 @@ html, body {
 
 .choice:hover .choice__num {
   color: var(--cold);
+}
+
+.opening__escape {
+  margin-top: 1.2rem;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 1.6s var(--ease-cinematic) 4.5s, transform 1.6s var(--ease-cinematic) 4.5s;
+  pointer-events: all;
+}
+
+.opening__escape.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.opening__escape-link {
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: clamp(0.62rem, 0.9vw, 0.74rem);
+  letter-spacing: 0.15em;
+  color: var(--storm);
+  transition: color 0.3s, letter-spacing 0.3s;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid transparent;
+  display: inline-block;
+  min-height: 44px;
+  line-height: 1.8;
+}
+
+.opening__escape-link:hover {
+  color: var(--cold);
+  letter-spacing: 0.2em;
+  border-color: rgba(155, 200, 232, 0.2);
 }
 
 /* ── SCENE 2 — Arrival at the Lighthouse ──────────────────────── */
@@ -1434,35 +1512,142 @@ html, body {
   line-height: 1.6;
 }
 
-/* ── Responsive ────────────────────────────────────────────────── */
-@media (max-width: 820px) {
+/* ── Global Accessibility Focus Indicator ─────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--cold) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 12px rgba(155, 200, 232, 0.45) !important;
+}
+
+/* ── Responsive Architecture ───────────────────────────────────── */
+@media (max-width: 860px) {
   .windows-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
   .hud__floor-nav {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
+    flex-wrap: wrap;
+    gap: 0.6rem;
   }
 }
 
 @media (max-width: 600px) {
   .hud {
-    flex-direction: column;
-    gap: 0.8rem;
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .hud__brand {
+    max-width: calc(100% - 130px);
+  }
+
+  .hud__controls {
+    gap: 0.5rem;
+  }
+
+  .hud__home-btn {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.6rem;
+    min-height: 44px;
   }
 
   .hud__floor-nav {
+    order: 3;
     width: 100%;
+    margin-top: 0.3rem;
+    padding: 0.4rem 0.7rem;
+    justify-content: space-between;
+  }
+
+  .floor-overlay {
+    padding: 5.5rem 1rem 2.5rem 1rem;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    height: 100%;
+    box-sizing: border-box;
+    justify-content: flex-start;
+    gap: 1.2rem;
+  }
+
+  .interactive-grid {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hotspot {
+    width: 100%;
+    justify-content: center;
+    padding: 0.85rem 1rem;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .scratch-item {
+    padding: 0.65rem 0.2rem;
+    min-height: 44px;
   }
 
   .windows-grid {
     grid-template-columns: 1fr;
   }
 
-  .interactive-grid {
+  .window-card {
+    min-height: 56px;
+    padding: 1rem 0.8rem;
+  }
+
+  .radio-tuner {
+    padding: 1.1rem 0.9rem;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .dial-step-btn {
+    min-height: 44px;
+    min-width: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .radio-dial-slider::-webkit-slider-thumb {
+    width: 26px;
+    height: 34px;
+  }
+
+  .radio-dial-slider::-moz-range-thumb {
+    width: 26px;
+    height: 34px;
+  }
+
+  .climax-choices {
     flex-direction: column;
+    width: 100%;
+  }
+
+  .climax-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.9rem 1.2rem;
+    box-sizing: border-box;
+  }
+
+  .choices {
+    max-width: 100%;
+    padding: 0 .2rem;
+  }
+
+  .choice {
+    min-height: 44px;
+    padding: 0.75rem 0.2rem;
+  }
+
+  .action-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
@@ -1470,8 +1655,9 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .grain { animation: none; }
-  .rock-hint-icon { animation: none; opacity: 0.6; }
+  .grain { animation: none !important; opacity: 0.02 !important; }
+  .rock-hint-icon { animation: none !important; opacity: 0.7 !important; }
 }

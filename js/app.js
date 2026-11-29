@@ -200,6 +200,7 @@
     setTimeout(() => line1?.classList.add('is-visible'), 800);
     setTimeout(() => line2?.classList.add('is-visible'), 2600);
     setTimeout(() => choicesNav?.classList.add('is-visible'), 4200);
+    setTimeout(() => document.getElementById('openingEscape')?.classList.add('is-visible'), 4600);
 
     bindEvents();
     subscribeState();
@@ -310,6 +311,11 @@
     discoveryCloseBtn?.addEventListener('click', closeDiscoveryModal);
     discoveryModal?.addEventListener('click', (e) => {
       if (e.target === discoveryModal) closeDiscoveryModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && discoveryModal?.classList.contains('is-open')) {
+        closeDiscoveryModal();
+      }
     });
 
     // HUD Floor Nav Pills

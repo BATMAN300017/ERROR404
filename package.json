@@ -1,0 +1,19 @@
+{
+  "name": "the-last-lighthouse",
+  "version": "1.0.0",
+  "description": "An interactive, cinematic 404 narrative experience beyond the map.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-suite.js"
+  },
+  "keywords": [
+    "404",
+    "interactive-story",
+    "canvas",
+    "cinematic",
+    "web-audio"
+  ],
+  "author": "BATMAN300017",
+  "license": "MIT"
+}

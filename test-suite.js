@@ -1,0 +1,130 @@
+/**
+ * test-suite.js — End-to-End Quality and Functionality Verification Suite
+ *
+ * Verifies:
+ *   1. Real HTTP 404 status code responses for nonexistent routes.
+ *   2. Real HTTP 200 responses for static assets and root.
+ *   3. HTML structure integrity (canvas IDs, modal, floors 1–5, climax).
+ *   4. JavaScript syntax and logic consistency across all components.
+ *   5. Hosting configuration files presence and validity.
+ */
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const server = require('./server');
+
+const TEST_PORT = 3456;
+
+function runTests() {
+  server.listen(TEST_PORT, async () => {
+    console.log(`\n======================================================`);
+    console.log(`[TEST SUITE] Running The Last Lighthouse Quality Tests`);
+    console.log(`======================================================\n`);
+
+    let passed = 0;
+    let failed = 0;
+
+    function assert(condition, message) {
+      if (condition) {
+        console.log(`  ✓ PASS: ${message}`);
+        passed++;
+      } else {
+        console.error(`  ✗ FAIL: ${message}`);
+        failed++;
+      }
+    }
+
+    function httpGet(urlPath) {
+      return new Promise((resolve, reject) => {
+        http.get(`http://localhost:${TEST_PORT}${urlPath}`, (res) => {
+          let body = '';
+          res.on('data', chunk => body += chunk);
+          res.on('end', () => resolve({ statusCode: res.statusCode, headers: res.headers, body }));
+        }).on('error', reject);
+      });
+    }
+
+    try {
+      // ── TEST 1: Root route returns HTTP 200
+      const rootRes = await httpGet('/');
+      assert(rootRes.statusCode === 200, `Root route '/' returns HTTP 200 (Got: ${rootRes.statusCode})`);
+      assert(rootRes.body.includes('THE LAST LIGHTHOUSE'), `Root body contains 'THE LAST LIGHTHOUSE'`);
+
+      // ── TEST 2: Static assets return HTTP 200 with correct Content-Type
+      const cssRes = await httpGet('/css/main.css');
+      assert(cssRes.statusCode === 200, `CSS asset returns HTTP 200 (Got: ${cssRes.statusCode})`);
+      assert(cssRes.headers['content-type'].includes('text/css'), `CSS has correct content-type header`);
+
+      const jsRes = await httpGet('/js/app.js');
+      assert(jsRes.statusCode === 200, `JS asset returns HTTP 200 (Got: ${jsRes.statusCode})`);
+
+      // ── TEST 3: Genuine HTTP 404 on nonexistent URL #1
+      const notFound1 = await httpGet('/nonexistent-page');
+      assert(notFound1.statusCode === 404, `Missing URL '/nonexistent-page' returns genuine HTTP 404 (Got: ${notFound1.statusCode})`);
+      assert(notFound1.body.includes('THE LAST LIGHTHOUSE'), `404 response serves the full Last Lighthouse experience`);
+
+      // ── TEST 4: Genuine HTTP 404 on deep nonexistent URL #2
+      const notFound2 = await httpGet('/deep/path/abyss/missing-page.html');
+      assert(notFound2.statusCode === 404, `Deep URL '/deep/path/abyss/missing-page.html' returns genuine HTTP 404 (Got: ${notFound2.statusCode})`);
+
+      // ── TEST 5: HTML structure contains all 5 floors and canvases
+      const htmlContent = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+      const requiredCanvases = [
+        'openingCanvas',
+        'exteriorCanvas',
+        'floor1Canvas',
+        'floor2Canvas',
+        'floor3Canvas',
+        'floor4Canvas',
+        'floor5Canvas'
+      ];
+      requiredCanvases.forEach(canvasId => {
+        assert(htmlContent.includes(`id="${canvasId}"`), `HTML contains canvas #${canvasId}`);
+      });
+
+      // ── TEST 6: All 4 arrival choices exist in HTML
+      for (let c = 1; c <= 4; c++) {
+        assert(htmlContent.includes(`data-choice="${c}"`), `HTML contains arrival choice ${c}`);
+      }
+
+      // ── TEST 7: Climax text and ending buttons exist in HTML
+      assert(htmlContent.includes('YOU WERE NEVER MEANT TO EXIST HERE.'), `HTML contains climax verdict headline`);
+      assert(htmlContent.includes('THE LIGHT IS STILL ON.'), `HTML contains 'THE LIGHT IS STILL ON.'`);
+      assert(htmlContent.includes('RETURN TO THE REAL WORLD'), `HTML contains [ RETURN TO THE REAL WORLD ] choice`);
+      assert(htmlContent.includes('STAY A LITTLE LONGER'), `HTML contains [ STAY A LITTLE LONGER ] choice`);
+      assert(htmlContent.includes('Somewhere, another light has just turned on.'), `HTML contains final hidden inscription`);
+
+      // ── TEST 8: Clear way to return to homepage exists
+      assert(htmlContent.includes('hudHomeBtn') || htmlContent.includes('hud__home-btn'), `HUD contains prominent return to homepage link`);
+      assert(htmlContent.includes('openingEscape'), `Opening screen contains accessible return to safe waters link`);
+
+      // ── TEST 9: Hosting configuration files present
+      const configFiles = ['404.html', 'vercel.json', 'netlify.toml', '_redirects', '.htaccess', 'nginx.conf'];
+      configFiles.forEach(file => {
+        const exists = fs.existsSync(path.join(__dirname, file));
+        assert(exists, `Hosting configuration file '${file}' exists`);
+      });
+
+      // ── TEST 10: 404.html is an actual full experience (not a redirect)
+      const page404Content = fs.readFileSync(path.join(__dirname, '404.html'), 'utf-8');
+      assert(!page404Content.includes('http-equiv="refresh"'), `404.html does NOT redirect with http-equiv refresh`);
+      assert(page404Content.includes('THE LAST LIGHTHOUSE'), `404.html contains the full Last Lighthouse experience`);
+
+      console.log(`\n======================================================`);
+      console.log(`Test Results: ${passed} passed, ${failed} failed`);
+      console.log(`======================================================\n`);
+
+      server.close(() => {
+        process.exit(failed > 0 ? 1 : 0);
+      });
+    } catch (err) {
+      console.error('Test execution failed with error:', err);
+      server.close(() => {
+        process.exit(1);
+      });
+    }
+  });
+}
+
+runTests();
