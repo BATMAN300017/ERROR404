@@ -1,17 +1,24 @@
 /**
  * app.js — Main application bootstrap & interaction logic
  *
- * Scenes: opening → exterior (arrival) → interior (ground floor) → ...
- * The arrivalChoice (1–4) persists through all scenes and subtly
- * influences each one.
+ * Full Lighthouse Exploration:
+ *   - Opening scene → Choice selection
+ *   - Exterior scene → Weathered Rock & Door
+ *   - Floor 1: The Entrance (Compass, Clock 4:04, Frame, Bottle)
+ *   - Floor 2: The Staircase (Scratched walls, Step progression, Hidden inscription)
+ *   - Floor 3: The Windows (4 Impossible Vistas & inscriptions)
+ *   - Floor 4: The Signal Room (Analog Radio Dial, Static, Hidden transmission)
+ *   - Floor 5: The Lantern Room (Revolving Beacon, Computer Terminal initialization)
+ *   - Persistent HUD progress indicator and floor navigation
  */
 
 (function () {
   'use strict';
 
   // ══════════════════════════════════════════════════════════════
-  // EXTERIOR — Personalized dialogue (single line, choice-driven)
+  // NARRATIVE TEXT MAPS
   // ══════════════════════════════════════════════════════════════
+
   const EXTERIOR_DIALOGUE = {
     1: "Some things wash ashore. Others never leave.",
     2: "Some lights are not meant to be followed.",
@@ -19,226 +26,557 @@
     4: "Then perhaps you belong here.",
   };
 
-  // ══════════════════════════════════════════════════════════════
-  // INTERIOR — Wall carving subtly echoes the choice
-  // ══════════════════════════════════════════════════════════════
-  const INTERIOR_ECHOES = {
+  const CHOICE_TEXTS = {
+    1: "I was looking for something I lost.",
+    2: "I followed a light that shouldn't exist.",
+    3: "I was searching for a place I remember.",
+    4: "I don't know how I got here.",
+  };
+
+  const FLOOR1_ECHOES = {
     1: "Whatever was lost did not end up here.<br/>Something else did.",
     2: "The light has been burning for longer than memory.<br/>It was not lit for you.",
     3: "Some places remember you even when you've forgotten them.",
     4: "There are no accidents at the edge of the map.",
   };
 
+  const OBJECT_DISCOVERIES = {
+    compass: {
+      eyebrow: "FOUND ON SALVAGE TABLE",
+      title: "ANCIENT BRASS COMPASS",
+      body: "The needle spins without settling. It doesn't point north or south.\n\nIt twitches erratically, always aligning towards the central spiral staircase of the lighthouse.",
+    },
+    clock: {
+      eyebrow: "RESTING ON STONE MANTEL",
+      title: "STOPPED MARITIME CHRONOMETER",
+      body: "The crystal face is cracked from corner to corner. The rusted iron hands are permanently locked at 4:04.\n\n\"The clocks stopped here. The sea did not.\"",
+    },
+    frame: {
+      eyebrow: "HANGING SLANTED ON WALL",
+      title: "EMPTY PHOTOGRAPH FRAME",
+      body: "The dark velvet backing is damp with salt spray. The portrait that once lived here has faded into absolute, featureless white.\n\nBeneath the glass, faint pencil scratches read:\n\"Someone was here before you.\"",
+    },
+    bottle: {
+      eyebrow: "RETRIEVED FROM FLOTSAM",
+      title: "SALT-ENCRUSTED GLASS BOTTLE",
+      body: "Inside the green glass is a tightly rolled scrap of nautical chart. Unfurling it reveals trembling handwriting in iron gall ink:\n\n\"If you're reading this, don't look down.\"",
+    },
+  };
+
+  const WINDOW_DISCOVERIES = {
+    1: {
+      eyebrow: "NORTH-WEST MULLION",
+      title: "WINDOW I: THE SUNNY BEACH",
+      body: "Warm azure skies and golden sunlight pour across your skin. Gentle turquoise tide laps across dry, sun-baked sand.\n\nThere is no rain here. And yet, if you press your palm to the glass, you can still feel the cold thunder reverberating through the stone.",
+    },
+    2: {
+      eyebrow: "NORTH-EAST MULLION",
+      title: "WINDOW II: THE DISTANT LIGHTHOUSE",
+      body: "Looking out across miles of tempestuous ocean, you see a dark rocky island with a towering black lighthouse silhouette.\n\nIts cold blue beacon rotates steadily, sweeping directly across your eyes.\n\n\"If you can see the lighthouse from here, you're standing in the wrong place.\"",
+    },
+    3: {
+      eyebrow: "SOUTH-EAST MULLION",
+      title: "WINDOW III: THE MOTIONLESS SHIP",
+      body: "A three-masted wooden clipper sits suspended in perpetual grey fog. Its sails are furled tightly against the yards.\n\nThe ship does not rock. The water beneath its keel does not ripple. It has been waiting for centuries for a wind that never arrives.",
+    },
+    4: {
+      eyebrow: "SOUTH-WEST MULLION",
+      title: "WINDOW IV: THE ENDLESS ABYSS",
+      body: "There is no horizon line. The dark ocean rises smoothly into the sky with zero stars, zero clouds, and zero reflection.\n\n\"The edge of the world was reached a long time ago. We just kept sailing anyway.\"",
+    },
+  };
+
+  const RADIO_TRANSMISSIONS = {
+    404.1: "Can anyone hear me?",
+    404.2: "The light is not for ships.",
+    404.4: "You weren't supposed to come this far.",
+    404.5: "I THINK THE LIGHTHOUSE IS THE THING WE'RE LOOKING FOR.",
+    404.7: "This station doesn't exist.",
+    404.9: "The ocean is not outside.",
+  };
+
+  const FLOOR_NAMES = {
+    1: "FLOOR I · THE ENTRANCE",
+    2: "FLOOR II · THE STAIRCASE",
+    3: "FLOOR III · THE WINDOWS",
+    4: "FLOOR IV · THE SIGNAL ROOM",
+    5: "FLOOR V · THE LANTERN ROOM",
+  };
+
   // ══════════════════════════════════════════════════════════════
   // DOM REFERENCES
   // ══════════════════════════════════════════════════════════════
-  const soundBtn       = document.getElementById('soundToggle');
-  const line1          = document.getElementById('line1');
-  const line2          = document.getElementById('line2');
-  const choicesNav     = document.getElementById('choicesNav');
-  const choiceBtns     = document.querySelectorAll('.choice');
 
-  // Exterior
-  const extLine1       = document.getElementById('extLine1');
-  const extDialogue    = document.getElementById('extDialogue');
-  const rockInscription = document.getElementById('rockInscription');
-  const rockText       = document.getElementById('rockText');
-  const exteriorFooter = document.getElementById('exteriorFooter');
-  const enterBtn       = document.getElementById('enterBtn');
+  const soundBtn         = document.getElementById('soundToggle');
+  const hudFloorNav      = document.getElementById('hudFloorNav');
+  const hudFloorName     = document.getElementById('hudFloorName');
+  const hudFloorPills    = document.querySelectorAll('.floor-pill');
+  const hudPrevBtn       = document.getElementById('hudPrevBtn');
+  const hudNextBtn       = document.getElementById('hudNextBtn');
+  const hudExitBtn       = document.getElementById('hudExitBtn');
 
-  // Interior
-  const interiorLine1  = document.getElementById('interiorLine1');
-  const interiorLine2  = document.getElementById('interiorLine2');
-  const interiorLine3  = document.getElementById('interiorLine3');
-  const interiorCarving = document.getElementById('interiorCarving');
-  const climbBtn       = document.getElementById('climbBtn');
+  // Scene 1: Opening
+  const line1            = document.getElementById('line1');
+  const line2            = document.getElementById('line2');
+  const choicesNav       = document.getElementById('choicesNav');
+  const choiceBtns       = document.querySelectorAll('.choice');
+
+  // Scene 2: Exterior
+  const extLine1         = document.getElementById('extLine1');
+  const rockInscription   = document.getElementById('rockInscription');
+  const rockText         = document.getElementById('rockText');
+  const exteriorFooter   = document.getElementById('exteriorFooter');
+  const enterBtn         = document.getElementById('enterBtn');
+
+  // Floor 1: The Entrance
+  const floor1Carving    = document.getElementById('floor1Carving');
+  const hotspots         = document.querySelectorAll('.hotspot');
+  const ascendFloor2Btn  = document.getElementById('ascendFloor2Btn');
+  const exitShoreBtn     = document.getElementById('exitShoreBtn');
+
+  // Floor 2: The Staircase
+  const scratchItems     = document.querySelectorAll('.scratch-item');
+  const climbStairsBtn   = document.getElementById('climbStairsActionBtn');
+  const revealingInscr   = document.getElementById('revealingInscription');
+  const ascendFloor3Btn  = document.getElementById('ascendFloor3Btn');
+  const descendFloor1Btn = document.getElementById('descendFloor1Btn');
+
+  // Floor 3: The Windows
+  const windowCards      = document.querySelectorAll('.window-card');
+  const ascendFloor4Btn  = document.getElementById('ascendFloor4Btn');
+  const descendFloor2Btn = document.getElementById('descendFloor2Btn');
+
+  // Floor 4: The Signal Room
+  const radioFreqVal     = document.getElementById('radioFreqVal');
+  const radioDialSlider  = document.getElementById('radioDialSlider');
+  const dialDownBtn      = document.getElementById('dialDownBtn');
+  const dialUpBtn        = document.getElementById('dialUpBtn');
+  const meterFill        = document.getElementById('meterFill');
+  const transcriptStatus = document.getElementById('transcriptStatus');
+  const transcriptMsg    = document.getElementById('transcriptMsg');
+  const signalClueUnlocked = document.getElementById('signalClueUnlocked');
+  const ascendFloor5Btn  = document.getElementById('ascendFloor5Btn');
+  const descendFloor3Btn = document.getElementById('descendFloor3Btn');
+
+  // Floor 5: The Lantern Room
+  const terminalPowerBtn = document.getElementById('terminalPowerBtn');
+  const terminalIdle     = document.getElementById('terminalIdle');
+  const terminalActive   = document.getElementById('terminalActive');
+  const terminalLog      = document.getElementById('terminalLog');
+  const descendFloor4Btn = document.getElementById('descendFloor4Btn');
+  const returnShoreBtn   = document.getElementById('returnShoreBtn');
+
+  // Universal Discovery Modal
+  const discoveryModal   = document.getElementById('discoveryModal');
+  const discoveryEyebrow = document.getElementById('discoveryEyebrow');
+  const discoveryTitle   = document.getElementById('discoveryTitle');
+  const discoveryBody    = document.getElementById('discoveryBody');
+  const discoveryCloseBtn= document.getElementById('discoveryCloseBtn');
+
+  let stairClimbCount = 0;
 
   // ══════════════════════════════════════════════════════════════
-  // BOOT
+  // INITIAL BOOT
   // ══════════════════════════════════════════════════════════════
+
   function boot() {
     SceneManager.showInitial('opening');
 
-    // Staggered opening text reveals
-    setTimeout(() => line1.classList.add('is-visible'), 800);
-    setTimeout(() => line2.classList.add('is-visible'), 2600);
-    setTimeout(() => choicesNav.classList.add('is-visible'), 4200);
+    setTimeout(() => line1?.classList.add('is-visible'), 800);
+    setTimeout(() => line2?.classList.add('is-visible'), 2600);
+    setTimeout(() => choicesNav?.classList.add('is-visible'), 4200);
+
+    bindEvents();
+    subscribeState();
   }
 
   // ══════════════════════════════════════════════════════════════
-  // CHOICE SELECTION → transition to exterior
+  // EVENT BINDINGS
   // ══════════════════════════════════════════════════════════════
-  choiceBtns.forEach(btn => {
-    btn.addEventListener('click', onChoiceSelect);
-    btn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onChoiceSelect.call(btn, e);
-      }
+
+  function bindEvents() {
+    // Sound toggle
+    soundBtn.addEventListener('click', () => {
+      const nowOn = LighthouseAudio.toggle();
+      soundBtn.setAttribute('aria-pressed', String(nowOn));
+      LighthouseState.set({ soundEnabled: nowOn });
     });
-  });
 
-  function onChoiceSelect(e) {
-    const targetBtn = e.currentTarget || this;
-    const num = parseInt(targetBtn.dataset.choice, 10);
-    if (!num) return;
+    // Opening scene choices
+    choiceBtns.forEach(btn => {
+      btn.addEventListener('click', onOpeningChoice);
+    });
 
-    // Persist choice throughout the experience
-    LighthouseState.set({ arrivalChoice: num });
+    // Exterior rock inscription
+    if (rockInscription) {
+      rockInscription.addEventListener('mouseenter', revealRockInscription);
+      rockInscription.addEventListener('focus', revealRockInscription);
+      rockInscription.addEventListener('click', revealRockInscription);
+    }
 
-    // Lock choices
+    // Exterior enter button -> Floor 1
+    if (enterBtn) {
+      enterBtn.addEventListener('click', () => {
+        enterBtn.disabled = true;
+        goToFloor(1);
+      });
+    }
+
+    // Floor 1: Object inspection
+    hotspots.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.target;
+        inspectObject(target);
+      });
+    });
+
+    ascendFloor2Btn?.addEventListener('click', () => goToFloor(2));
+    exitShoreBtn?.addEventListener('click', () => SceneManager.transitionTo('exterior'));
+
+    // Floor 2: Staircase interactions
+    scratchItems.forEach(item => {
+      item.addEventListener('click', () => {
+        const text = item.dataset.text;
+        showDiscoveryModal("SCRATCHED INTO STONE", "WALL MARKING", `"${text}"`);
+      });
+    });
+
+    climbStairsBtn?.addEventListener('click', onClimbStairs);
+    ascendFloor3Btn?.addEventListener('click', () => goToFloor(3));
+    descendFloor1Btn?.addEventListener('click', () => goToFloor(1));
+
+    // Floor 3: Window cards
+    windowCards.forEach(card => {
+      card.addEventListener('click', () => {
+        const winNum = parseInt(card.dataset.window, 10);
+        inspectWindow(winNum);
+      });
+    });
+
+    ascendFloor4Btn?.addEventListener('click', () => goToFloor(4));
+    descendFloor2Btn?.addEventListener('click', () => goToFloor(2));
+
+    // Floor 4: Radio tuner controls
+    if (radioDialSlider) {
+      radioDialSlider.addEventListener('input', (e) => {
+        const freq = parseFloat(e.target.value);
+        tuneRadio(freq);
+      });
+    }
+
+    dialDownBtn?.addEventListener('click', () => {
+      let val = parseFloat(radioDialSlider.value) - 0.1;
+      val = Math.max(parseFloat(radioDialSlider.min), Math.round(val * 10) / 10);
+      radioDialSlider.value = val.toFixed(1);
+      tuneRadio(val);
+    });
+
+    dialUpBtn?.addEventListener('click', () => {
+      let val = parseFloat(radioDialSlider.value) + 0.1;
+      val = Math.min(parseFloat(radioDialSlider.max), Math.round(val * 10) / 10);
+      radioDialSlider.value = val.toFixed(1);
+      tuneRadio(val);
+    });
+
+    ascendFloor5Btn?.addEventListener('click', () => goToFloor(5));
+    descendFloor3Btn?.addEventListener('click', () => goToFloor(3));
+
+    // Floor 5: Terminal activation
+    terminalPowerBtn?.addEventListener('click', activateTerminal);
+    descendFloor4Btn?.addEventListener('click', () => goToFloor(4));
+    returnShoreBtn?.addEventListener('click', () => SceneManager.transitionTo('exterior'));
+
+    // Discovery Modal Close
+    discoveryCloseBtn?.addEventListener('click', closeDiscoveryModal);
+    discoveryModal?.addEventListener('click', (e) => {
+      if (e.target === discoveryModal) closeDiscoveryModal();
+    });
+
+    // HUD Floor Nav Pills
+    hudFloorPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        const targetFloor = parseInt(pill.dataset.floor, 10);
+        goToFloor(targetFloor);
+      });
+    });
+
+    hudPrevBtn?.addEventListener('click', () => {
+      const cur = LighthouseState.get('currentFloor') || 1;
+      if (cur > 1) goToFloor(cur - 1);
+      else SceneManager.transitionTo('exterior');
+    });
+
+    hudNextBtn?.addEventListener('click', () => {
+      const cur = LighthouseState.get('currentFloor') || 1;
+      const highest = LighthouseState.get('highestFloorUnlocked') || 1;
+      if (cur < 5 && cur < highest + 1) goToFloor(cur + 1);
+    });
+
+    hudExitBtn?.addEventListener('click', () => {
+      SceneManager.transitionTo('exterior');
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // OPENING & EXTERIOR FLOW
+  // ══════════════════════════════════════════════════════════════
+
+  function onOpeningChoice(e) {
+    const btn = e.currentTarget;
+    const choiceNum = parseInt(btn.dataset.choice, 10);
+    if (!choiceNum) return;
+
+    LighthouseState.set({ arrivalChoice: choiceNum });
+
     choiceBtns.forEach(b => {
       b.disabled = true;
       b.style.pointerEvents = 'none';
     });
 
-    // Transition → then run exterior entry sequence
     SceneManager.transitionTo('exterior', { duration: 1600, hold: 700 })
-      .then(() => runExteriorEntry(num));
+      .then(() => runExteriorSequence(choiceNum));
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // EXTERIOR ENTRY SEQUENCE
-  // Staggered reveals: dialogue → rock hint → enter button
-  // ══════════════════════════════════════════════════════════════
-  function runExteriorEntry(choiceNum) {
-    // 1. Personalized first line (after a cinematic beat)
+  function runExteriorSequence(choiceNum) {
     setTimeout(() => {
       const text = EXTERIOR_DIALOGUE[choiceNum] || EXTERIOR_DIALOGUE[4];
       extLine1.textContent = text;
       extLine1.classList.add('is-visible');
     }, 1200);
 
-    // 2. Rock inscription hint appears
     setTimeout(() => {
-      rockInscription.classList.add('is-visible');
+      rockInscription?.classList.add('is-visible');
     }, 3200);
 
-    // 3. Enter button appears
     setTimeout(() => {
-      exteriorFooter.classList.add('is-visible');
+      exteriorFooter?.classList.add('is-visible');
     }, 5000);
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // ROCK INSCRIPTION — hover / tap to reveal
-  // ══════════════════════════════════════════════════════════════
-  if (rockInscription) {
-    // Reveal on hover
-    rockInscription.addEventListener('mouseenter', revealInscription);
-    rockInscription.addEventListener('focus',      revealInscription);
-    rockInscription.addEventListener('mouseleave', concealInscription);
-    rockInscription.addEventListener('blur',       concealInscription);
-
-    // Toggle on tap (mobile)
-    let inscriptionOpen = false;
-    rockInscription.addEventListener('click', () => {
-      inscriptionOpen = !inscriptionOpen;
-      if (inscriptionOpen) {
-        revealInscription();
-      } else {
-        concealInscription();
-      }
-    });
-
-    // Keyboard enter/space
-    rockInscription.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        inscriptionOpen = !inscriptionOpen;
-        inscriptionOpen ? revealInscription() : concealInscription();
-      }
-    });
-  }
-
-  function revealInscription() {
+  function revealRockInscription() {
     if (!rockText) return;
     rockText.setAttribute('aria-hidden', 'false');
     rockInscription.classList.add('inscription--open');
+    LighthouseState.markClue('rock_inscription', rockText.textContent.trim());
   }
 
-  function concealInscription() {
-    if (!rockText) return;
-    // Only conceal on mouse leave if it wasn't tapped open
-    // (tap keeps it open — handled by inscriptionOpen flag above)
-    if (!rockInscription.classList.contains('inscription--tapped')) {
-      rockInscription.classList.remove('inscription--open');
-      rockText.setAttribute('aria-hidden', 'true');
+  // ══════════════════════════════════════════════════════════════
+  // FLOOR NAVIGATION SYSTEM
+  // ══════════════════════════════════════════════════════════════
+
+  function goToFloor(floorNum) {
+    const sceneId = `floor${floorNum}`;
+    SceneManager.transitionTo(sceneId, { duration: 1500, hold: 500 })
+      .then(() => onFloorLoaded(floorNum));
+  }
+
+  function onFloorLoaded(floorNum) {
+    LighthouseState.unlockFloor(floorNum);
+    updateHUDNav(floorNum);
+
+    // Floor-specific entry setup
+    if (floorNum === 1) {
+      const choice = LighthouseState.get('arrivalChoice') || 4;
+      if (floor1Carving) {
+        floor1Carving.innerHTML = `"${FLOOR1_ECHOES[choice] || FLOOR1_ECHOES[4]}"`;
+      }
+    } else if (floorNum === 4) {
+      // Re-evaluate tuned frequency
+      const freq = LighthouseState.get('radioFrequency') || 404.0;
+      tuneRadio(freq);
+    }
+  }
+
+  function updateHUDNav(floorNum) {
+    if (!hudFloorNav) return;
+    hudFloorNav.style.display = 'flex';
+
+    hudFloorName.textContent = FLOOR_NAMES[floorNum] || `FLOOR ${floorNum}`;
+
+    const highestUnlocked = LighthouseState.get('highestFloorUnlocked') || 1;
+
+    hudFloorPills.forEach(pill => {
+      const pFloor = parseInt(pill.dataset.floor, 10);
+      pill.classList.toggle('is-active', pFloor === floorNum);
+      pill.disabled = pFloor > highestUnlocked;
+    });
+
+    if (hudPrevBtn) {
+      hudPrevBtn.textContent = floorNum === 1 ? '← SHORE' : '← DESCEND';
+    }
+
+    if (hudNextBtn) {
+      hudNextBtn.disabled = floorNum >= 5 || floorNum >= highestUnlocked;
     }
   }
 
   // ══════════════════════════════════════════════════════════════
-  // ENTER THE LIGHTHOUSE → interior
+  // FLOOR 1: OBJECT INSPECTIONS
   // ══════════════════════════════════════════════════════════════
-  if (enterBtn) {
-    enterBtn.addEventListener('click', onEnterLighthouse);
-    enterBtn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onEnterLighthouse();
+
+  function inspectObject(key) {
+    const data = OBJECT_DISCOVERIES[key];
+    if (!data) return;
+
+    LighthouseState.markClue(`floor1_${key}`, data.title);
+    LighthouseAudio.playDiscoveryChime();
+    showDiscoveryModal(data.eyebrow, data.title, data.body);
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // FLOOR 2: STAIRCASE CLIMBING & REVELATION
+  // ══════════════════════════════════════════════════════════════
+
+  function onClimbStairs() {
+    stairClimbCount++;
+    LighthouseAudio.playStep();
+    window.Floor2Canvas?.advanceSteps();
+
+    if (stairClimbCount >= 2) {
+      revealingInscr?.classList.add('is-revealed');
+      LighthouseState.markClue('floor2_revealed_inscription', revealingInscr.textContent.trim());
+    }
+
+    if (stairClimbCount >= 3) {
+      ascendFloor3Btn?.classList.add('action-btn--highlight');
+      ascendFloor3Btn.textContent = 'Ascend to Floor III: The Windows [ Stair End Reached ] →';
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // FLOOR 3: WINDOW INSPECTIONS
+  // ══════════════════════════════════════════════════════════════
+
+  function inspectWindow(windowId) {
+    const data = WINDOW_DISCOVERIES[windowId];
+    if (!data) return;
+
+    LighthouseState.markClue(`floor3_window_${windowId}`, data.title);
+    LighthouseAudio.playDiscoveryChime();
+    showDiscoveryModal(data.eyebrow, data.title, data.body);
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // FLOOR 4: ANALOG RADIO TUNER LOGIC
+  // ══════════════════════════════════════════════════════════════
+
+  function tuneRadio(freq) {
+    const roundedFreq = Math.round(freq * 10) / 10;
+    radioFreqVal.textContent = roundedFreq.toFixed(1);
+    LighthouseState.set({ radioFrequency: roundedFreq });
+
+    window.Floor4Canvas?.setFrequency(roundedFreq);
+
+    // Check exact stations
+    const transmission = RADIO_TRANSMISSIONS[roundedFreq];
+
+    if (transmission) {
+      // Signal strength peak
+      meterFill.style.width = '95%';
+      transcriptStatus.textContent = `[SIGNAL LOCKED // ${roundedFreq.toFixed(1)} MHz]`;
+      transcriptMsg.textContent = `"${transmission}"`;
+      LighthouseAudio.setRadioStatic(0.15, 0);
+
+      // Secret Clue: 404.5 MHz
+      if (roundedFreq === 404.5) {
+        LighthouseState.set({ radioUnlocked: true });
+        LighthouseState.unlockFloor(5);
+        signalClueUnlocked.style.display = 'flex';
+        ascendFloor5Btn.disabled = false;
+        ascendFloor5Btn.classList.add('action-btn--highlight');
+        LighthouseAudio.playDiscoveryChime();
+        updateHUDNav(4);
+      }
+    } else {
+      // Static noise
+      const nearDistance = Math.min(
+        ...Object.keys(RADIO_TRANSMISSIONS).map(k => Math.abs(roundedFreq - parseFloat(k)))
+      );
+      const proximity = Math.max(0.1, 1 - nearDistance * 2);
+      meterFill.style.width = `${Math.round(proximity * 60)}%`;
+      transcriptStatus.textContent = '[CARRIER DRIFT — STATIC NOISE]';
+      transcriptMsg.textContent = '[UNINTELLIGIBLE STATIC AND SHIFTING WATER SOUNDS]';
+      LighthouseAudio.setRadioStatic(0.65, nearDistance);
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // FLOOR 5: COMPUTER TERMINAL ACTIVATION
+  // ══════════════════════════════════════════════════════════════
+
+  function activateTerminal() {
+    terminalPowerBtn.disabled = true;
+    terminalIdle.style.display = 'none';
+    terminalActive.style.display = 'block';
+
+    window.Floor5Canvas?.setTerminalState(true);
+    LighthouseAudio.playDiscoveryChime();
+    LighthouseState.set({ terminalActivated: true });
+
+    const arrivalChoiceNum = LighthouseState.get('arrivalChoice') || 4;
+    const choiceText = CHOICE_TEXTS[arrivalChoiceNum] || CHOICE_TEXTS[4];
+
+    const lines = [
+      "> CARRIER BEACON DETECTED: 404.5 MHz",
+      "> INITIALIZING KERNEL DIAGNOSTIC...",
+      "> GEOGRAPHIC POSITION: [NULL / BEYOND MAPPED BOUNDARIES]",
+      "> SECTOR SURVEY: NO SHIPS IN VICINITY. ZERO CONTACT.",
+      `> RECALLING VISITOR INPUT: "${choiceText}"`,
+      "> MATCH CONFIRMED: VISITOR LOCATED WITHIN ERROR 404 REALM.",
+      "> THE LIGHTHOUSE DOES NOT GUIDE SHIPS HOME.",
+      "> IT PRESERVES THE PLACES THAT WERE NEVER SUPPOSED TO EXIST.",
+      "> [SYSTEM STANDBY — AWAITING DEEPER AUTHORIZATION]",
+    ];
+
+    let lineIndex = 0;
+    terminalLog.textContent = '';
+
+    function printNextLine() {
+      if (lineIndex < lines.length) {
+        terminalLog.textContent += lines[lineIndex] + '\n\n';
+        lineIndex++;
+        setTimeout(printNextLine, 650);
+      }
+    }
+
+    printNextLine();
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // UNIVERSAL DISCOVERY MODAL
+  // ══════════════════════════════════════════════════════════════
+
+  function showDiscoveryModal(eyebrow, title, body) {
+    if (!discoveryModal) return;
+    discoveryEyebrow.textContent = eyebrow || 'DISCOVERY';
+    discoveryTitle.textContent = title || '';
+    discoveryBody.textContent = body || '';
+
+    discoveryModal.classList.add('is-open');
+    discoveryModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeDiscoveryModal() {
+    if (!discoveryModal) return;
+    discoveryModal.classList.remove('is-open');
+    discoveryModal.setAttribute('aria-hidden', 'true');
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // STATE SUBSCRIPTION
+  // ══════════════════════════════════════════════════════════════
+
+  function subscribeState() {
+    LighthouseState.subscribe((state, updates) => {
+      if (updates.currentScene) {
+        if (!updates.currentScene.startsWith('floor')) {
+          if (hudFloorNav) hudFloorNav.style.display = 'none';
+        }
       }
     });
   }
 
-  function onEnterLighthouse() {
-    if (!enterBtn || enterBtn.disabled) return;
-    enterBtn.disabled = true;
-
-    const choiceNum = LighthouseState.get('arrivalChoice') || 4;
-
-    SceneManager.transitionTo('interior', { duration: 2000, hold: 900 })
-      .then(() => runInteriorEntry(choiceNum));
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  // INTERIOR ENTRY SEQUENCE
-  // ══════════════════════════════════════════════════════════════
-  function runInteriorEntry(choiceNum) {
-    // Update the wall carving echo based on choice
-    if (interiorCarving) {
-      interiorCarving.innerHTML =
-        '"' + (INTERIOR_ECHOES[choiceNum] || INTERIOR_ECHOES[4]) + '"';
-    }
-
-    // Stagger lines
-    setTimeout(() => interiorLine1?.classList.add('is-visible'), 900);
-    setTimeout(() => interiorLine2?.classList.add('is-visible'), 2600);
-    setTimeout(() => interiorLine3?.classList.add('is-visible'), 4200);
-    setTimeout(() => interiorCarving?.classList.add('is-visible'), 5600);
-    setTimeout(() => climbBtn?.classList.add('is-visible'), 7200);
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  // CLIMB THE STAIRS (placeholder for next scene)
-  // ══════════════════════════════════════════════════════════════
-  if (climbBtn) {
-    climbBtn.addEventListener('click', () => {
-      climbBtn.disabled = true;
-      climbBtn.textContent = 'The stairs ascend into darkness. Something waits above.';
-      climbBtn.style.opacity = '.4';
-      // Future: SceneManager.transitionTo('stairwell');
-    });
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  // SOUND TOGGLE
-  // ══════════════════════════════════════════════════════════════
-  soundBtn.addEventListener('click', () => {
-    const nowOn = LighthouseAudio.toggle();
-    soundBtn.setAttribute('aria-pressed', String(nowOn));
-    LighthouseState.set({ soundEnabled: nowOn });
-  });
-
-  // ══════════════════════════════════════════════════════════════
-  // STATE SUBSCRIBER
-  // ══════════════════════════════════════════════════════════════
-  LighthouseState.subscribe((state) => {
-    // Future: react to state transitions for new scenes
-  });
-
-  window.addEventListener('popstate', () => { /* single-page, no-op */ });
-
-  // ── Init
+  // Start app
   boot();
 
 })();

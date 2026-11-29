@@ -20,6 +20,26 @@
       <span class="hud__title">THE LAST LIGHTHOUSE</span>
       <span class="hud__subtitle">SOMEWHERE BEYOND THE MAP</span>
     </div>
+
+    <!-- Small elegant floor progress indicator & spatial navigation -->
+    <nav class="hud__floor-nav" id="hudFloorNav" aria-label="Lighthouse Floors" style="display: none;">
+      <div class="hud__floor-info">
+        <span class="hud__floor-name" id="hudFloorName">FLOOR I · THE ENTRANCE</span>
+      </div>
+      <div class="hud__floor-pills" id="hudFloorPills">
+        <button class="floor-pill is-active" data-floor="1" aria-label="Floor 1: The Entrance">I</button>
+        <button class="floor-pill" data-floor="2" aria-label="Floor 2: The Staircase" disabled>II</button>
+        <button class="floor-pill" data-floor="3" aria-label="Floor 3: The Windows" disabled>III</button>
+        <button class="floor-pill" data-floor="4" aria-label="Floor 4: The Signal Room" disabled>IV</button>
+        <button class="floor-pill" data-floor="5" aria-label="Floor 5: The Lantern Room" disabled>V</button>
+      </div>
+      <div class="hud__nav-actions">
+        <button class="hud__btn hud__btn--prev" id="hudPrevBtn" aria-label="Previous floor">← DESCEND</button>
+        <button class="hud__btn hud__btn--next" id="hudNextBtn" aria-label="Next floor">ASCEND →</button>
+        <button class="hud__btn hud__btn--exit" id="hudExitBtn" aria-label="Exit to shore">SHORE</button>
+      </div>
+    </nav>
+
     <button class="hud__sound" id="soundToggle" aria-label="Toggle sound" aria-pressed="false">
       <svg class="sound-icon sound-off" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -43,17 +63,10 @@
          SCENE 1 — OPENING
     ───────────────────────────────────────────── -->
     <section class="scene scene--opening" id="scene-opening" data-scene="opening">
-
-      <!-- Canvas environment (JS draws the landscape) -->
       <canvas class="env-canvas" id="openingCanvas" aria-hidden="true"></canvas>
-
-      <!-- Film grain overlay -->
       <div class="grain" aria-hidden="true"></div>
-
-      <!-- Vignette -->
       <div class="vignette" aria-hidden="true"></div>
 
-      <!-- Narrative content -->
       <div class="opening__content">
         <p class="opening__line line--first" id="line1" aria-atomic="true">
           THE SEA DOESN'T BRING PEOPLE HERE BY ACCIDENT.
@@ -81,29 +94,24 @@
           </button>
         </nav>
       </div>
-
-    </section><!-- /scene-opening -->
+    </section>
 
 
     <!-- ─────────────────────────────────────────────
          SCENE 2 — ARRIVAL AT THE LIGHTHOUSE
     ───────────────────────────────────────────── -->
     <section class="scene scene--exterior" id="scene-exterior" data-scene="exterior">
-
       <canvas class="env-canvas" id="exteriorCanvas" aria-hidden="true"></canvas>
       <div class="grain" aria-hidden="true"></div>
       <div class="vignette vignette--heavy" aria-hidden="true"></div>
 
-      <!-- Cinematic letterbox bars -->
       <div class="letterbox letterbox--top" aria-hidden="true"></div>
       <div class="letterbox letterbox--bottom" aria-hidden="true"></div>
 
-      <!-- ── Personalized dialogue lines (revealed one by one) -->
       <div class="ext-dialogue" id="extDialogue" aria-live="polite">
         <p class="ext-dialogue__line" id="extLine1"></p>
       </div>
 
-      <!-- ── Weathered rock with carved inscription -->
       <div class="rock-inscription" id="rockInscription" aria-label="A weathered rock with a carved inscription" tabindex="0" role="button">
         <div class="rock-inscription__hint" aria-hidden="true">
           <span class="rock-hint-icon">◈</span>
@@ -115,7 +123,6 @@
         </div>
       </div>
 
-      <!-- ── Bottom: enter button -->
       <div class="exterior__footer" id="exteriorFooter">
         <button class="enter-btn" id="enterBtn" aria-label="Enter the lighthouse">
           <span class="enter-btn__bracket">[ </span>
@@ -123,42 +130,275 @@
           <span class="enter-btn__bracket"> ]</span>
         </button>
       </div>
-
-    </section><!-- /scene-exterior -->
+    </section>
 
 
     <!-- ─────────────────────────────────────────────
-         SCENE 3 — LIGHTHOUSE INTERIOR (placeholder)
+         FLOOR 1 — THE ENTRANCE
     ───────────────────────────────────────────── -->
-    <section class="scene scene--interior" id="scene-interior" data-scene="interior">
-
-      <canvas class="env-canvas" id="interiorCanvas" aria-hidden="true"></canvas>
+    <section class="scene scene--floor1" id="scene-floor1" data-scene="floor1">
+      <canvas class="env-canvas" id="floor1Canvas" aria-hidden="true"></canvas>
       <div class="grain" aria-hidden="true"></div>
       <div class="vignette vignette--heavy" aria-hidden="true"></div>
 
-      <div class="interior__content" id="interiorContent">
-        <p class="interior__eyebrow">GROUND FLOOR</p>
-        <p class="interior__line" id="interiorLine1">
-          The door swings shut behind you.
-        </p>
-        <p class="interior__line interior__line--pause" id="interiorLine2">
-          You are inside the lighthouse now.
-        </p>
-        <p class="interior__line interior__line--small" id="interiorLine3">
-          Scratched into the wall beside the stairs, barely readable:
-        </p>
-        <blockquote class="interior__carving" id="interiorCarving">
-          "If you are reading this, you already know<br/>
-          there is no way back. Only up."
+      <div class="floor-overlay">
+        <header class="floor-header">
+          <span class="floor-eyebrow">FLOOR I</span>
+          <h2 class="floor-title">THE ENTRANCE</h2>
+          <p class="floor-desc">The heavy door swings shut. The sea air is trapped in cold, damp stone.</p>
+        </header>
+
+        <!-- Interactive Hotspots for Discoverable Objects -->
+        <div class="interactive-grid interactive-grid--table">
+          <button class="hotspot" data-target="compass" aria-label="Inspect the old compass">
+            <span class="hotspot__marker">◈</span>
+            <span class="hotspot__label">Old Compass</span>
+          </button>
+
+          <button class="hotspot" data-target="clock" aria-label="Inspect the broken clock stopped at 4:04">
+            <span class="hotspot__marker">◈</span>
+            <span class="hotspot__label">Broken Clock (4:04)</span>
+          </button>
+
+          <button class="hotspot" data-target="frame" aria-label="Inspect the empty photograph frame">
+            <span class="hotspot__marker">◈</span>
+            <span class="hotspot__label">Empty Photograph Frame</span>
+          </button>
+
+          <button class="hotspot" data-target="bottle" aria-label="Inspect the glass bottle with note">
+            <span class="hotspot__marker">◈</span>
+            <span class="hotspot__label">Bottled Note</span>
+          </button>
+        </div>
+
+        <!-- Dynamic stone carving echoing choice -->
+        <blockquote class="wall-carving" id="floor1Carving">
+          "If you are reading this, you already know there is no way back. Only up."
         </blockquote>
-        <div class="interior__actions">
-          <button class="action-btn interior__climb" id="climbBtn">Climb the stairs</button>
+
+        <div class="floor-actions">
+          <button class="action-btn" id="ascendFloor2Btn">Ascend the Spiral Stairs →</button>
+          <button class="action-btn action-btn--subtle" id="exitShoreBtn">← Return to Shore</button>
         </div>
       </div>
+    </section>
 
-    </section><!-- /scene-interior -->
 
-  </main><!-- /stage -->
+    <!-- ─────────────────────────────────────────────
+         FLOOR 2 — THE STAIRCASE
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--floor2" id="scene-floor2" data-scene="floor2">
+      <canvas class="env-canvas" id="floor2Canvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
+
+      <div class="floor-overlay">
+        <header class="floor-header">
+          <span class="floor-eyebrow">FLOOR II</span>
+          <h2 class="floor-title">THE STAIRCASE</h2>
+          <p class="floor-desc">The spiral twists endlessly upward. Weathered stone groans underfoot.</p>
+        </header>
+
+        <!-- Scratched Messages on Wall and Railings -->
+        <div class="inscriptions-list">
+          <button class="scratch-item" data-text="The stairs weren't this long yesterday.">
+            <span class="scratch-rune">†</span> "The stairs weren't this long yesterday."
+          </button>
+          <button class="scratch-item" data-text="Don't count the steps. They don't always agree.">
+            <span class="scratch-rune">†</span> "Don't count the steps. They don't always agree."
+          </button>
+          <button class="scratch-item" data-text="I came looking for an exit.">
+            <span class="scratch-rune">†</span> "I came looking for an exit."
+          </button>
+          <button class="scratch-item" data-text="I found another floor instead.">
+            <span class="scratch-rune">†</span> "I found another floor instead."
+          </button>
+        </div>
+
+        <!-- The slowly revealing inscription -->
+        <div class="revealing-inscription" id="revealingInscription">
+          <span class="revealing-inscription__line">Every step you take has already been taken</span>
+          <span class="revealing-inscription__line">by someone who never found the bottom again.</span>
+        </div>
+
+        <div class="floor-actions">
+          <button class="action-btn" id="climbStairsActionBtn">Climb Higher [ Step Up ]</button>
+          <button class="action-btn" id="ascendFloor3Btn">Ascend to Floor III: The Windows →</button>
+          <button class="action-btn action-btn--subtle" id="descendFloor1Btn">← Descend to Entrance</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ─────────────────────────────────────────────
+         FLOOR 3 — THE WINDOWS
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--floor3" id="scene-floor3" data-scene="floor3">
+      <canvas class="env-canvas" id="floor3Canvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
+
+      <div class="floor-overlay">
+        <header class="floor-header">
+          <span class="floor-eyebrow">FLOOR III</span>
+          <h2 class="floor-title">THE WINDOWS</h2>
+          <p class="floor-desc">Four windows face four horizons. None of them belong to this world.</p>
+        </header>
+
+        <!-- 4 Impossible Windows -->
+        <div class="windows-grid">
+          <button class="window-card" data-window="1" aria-label="Inspect Window 1: A sunny beach">
+            <span class="window-num">I</span>
+            <span class="window-label">Sunny Beach</span>
+            <span class="window-sub">Calm sun despite the storm</span>
+          </button>
+
+          <button class="window-card" data-window="2" aria-label="Inspect Window 2: Distant Lighthouse">
+            <span class="window-num">II</span>
+            <span class="window-label">The Lighthouse</span>
+            <span class="window-sub">Watching itself from afar</span>
+          </button>
+
+          <button class="window-card" data-window="3" aria-label="Inspect Window 3: The Ghost Ship">
+            <span class="window-num">III</span>
+            <span class="window-label">Motionless Ship</span>
+            <span class="window-sub">Sails furled in frozen mist</span>
+          </button>
+
+          <button class="window-card" data-window="4" aria-label="Inspect Window 4: The Abyssal Ocean">
+            <span class="window-num">IV</span>
+            <span class="window-label">Endless Void</span>
+            <span class="window-sub">Ocean with no horizon</span>
+          </button>
+        </div>
+
+        <blockquote class="wall-carving">
+          "If you can see the lighthouse from here, you're standing in the wrong place."
+        </blockquote>
+
+        <div class="floor-actions">
+          <button class="action-btn" id="ascendFloor4Btn">Ascend to Floor IV: The Signal Room →</button>
+          <button class="action-btn action-btn--subtle" id="descendFloor2Btn">← Descend to The Staircase</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ─────────────────────────────────────────────
+         FLOOR 4 — THE SIGNAL ROOM
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--floor4" id="scene-floor4" data-scene="floor4">
+      <canvas class="env-canvas" id="floor4Canvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
+
+      <div class="floor-overlay">
+        <header class="floor-header">
+          <span class="floor-eyebrow">FLOOR IV</span>
+          <h2 class="floor-title">THE SIGNAL ROOM</h2>
+          <p class="floor-desc">Vacuum tubes hiss in the dark. An analog dial searches for voices beyond the map.</p>
+        </header>
+
+        <!-- Tactile Radio Frequency Tuner -->
+        <div class="radio-tuner" id="radioTuner">
+          <div class="radio-display">
+            <div class="radio-freq-readout">
+              <span class="radio-freq-label">FREQUENCY</span>
+              <span class="radio-freq-val" id="radioFreqVal">404.0</span>
+              <span class="radio-freq-unit">MHz</span>
+            </div>
+            <div class="radio-signal-meter">
+              <span class="meter-label">SIGNAL</span>
+              <div class="meter-bar"><div class="meter-fill" id="meterFill"></div></div>
+            </div>
+          </div>
+
+          <!-- Tactile Slider & Controls -->
+          <div class="radio-controls">
+            <button class="dial-step-btn" id="dialDownBtn" aria-label="Step frequency down">◄ -0.1</button>
+            <input type="range" class="radio-dial-slider" id="radioDialSlider" min="400.0" max="408.0" step="0.1" value="404.0" aria-label="Frequency tuning dial" />
+            <button class="dial-step-btn" id="dialUpBtn" aria-label="Step frequency up">+0.1 ►</button>
+          </div>
+
+          <!-- Decrypted Radio Transcript Terminal -->
+          <div class="radio-transcript" id="radioTranscript" aria-live="polite">
+            <span class="transcript-status" id="transcriptStatus">[CARRIER DRIFT — TUNING STATIC]</span>
+            <p class="transcript-msg" id="transcriptMsg">Rotate the frequency dial to intercept broadcasts.</p>
+          </div>
+        </div>
+
+        <!-- Clue unlocked indicator -->
+        <div class="signal-clue-unlocked" id="signalClueUnlocked" style="display: none;">
+          <span class="clue-glyph">◈</span>
+          <span class="clue-lead">TRANSMISSION IDENTIFIED: ACCESS TO LANTERN ROOM UNLOCKED</span>
+        </div>
+
+        <div class="floor-actions">
+          <button class="action-btn action-btn--highlight" id="ascendFloor5Btn" disabled>
+            Ascend Iron Ladder to Floor V: The Lantern Room →
+          </button>
+          <button class="action-btn action-btn--subtle" id="descendFloor3Btn">← Descend to The Windows</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ─────────────────────────────────────────────
+         FLOOR 5 — THE LANTERN ROOM
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--floor5" id="scene-floor5" data-scene="floor5">
+      <canvas class="env-canvas" id="floor5Canvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
+
+      <div class="floor-overlay">
+        <header class="floor-header">
+          <span class="floor-eyebrow">FLOOR V</span>
+          <h2 class="floor-title">THE LANTERN ROOM</h2>
+          <p class="floor-desc">The top of the world. Rain lashes the glass. The giant lens sweeps through you.</p>
+        </header>
+
+        <blockquote class="wall-carving wall-carving--apex">
+          "If you made it this far, you already know something is wrong."
+        </blockquote>
+
+        <!-- Central Interactive Computer Terminal -->
+        <div class="terminal-container" id="terminalContainer">
+          <div class="terminal-bezel">
+            <div class="terminal-screen" id="terminalScreen">
+              <div class="terminal-idle" id="terminalIdle">
+                <span class="terminal-blip">●</span>
+                <p class="terminal-idle-text">TERMINAL STANDBY // CRT SYSTEM READY</p>
+                <button class="terminal-power-btn" id="terminalPowerBtn">[ INITIALIZE TERMINAL ]</button>
+              </div>
+
+              <div class="terminal-active" id="terminalActive" style="display: none;">
+                <div class="terminal-log" id="terminalLog"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="floor-actions">
+          <button class="action-btn action-btn--subtle" id="descendFloor4Btn">← Descend to Signal Room</button>
+          <button class="action-btn action-btn--subtle" id="returnShoreBtn">Return to Shore</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════
+       UNIVERSAL DISCOVERY MODAL / INSPECTION CARD
+  ═══════════════════════════════════════════════════ -->
+  <aside class="discovery-modal" id="discoveryModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="discovery-card" id="discoveryCard">
+      <span class="discovery-eyebrow" id="discoveryEyebrow">INSCRIPTION DISCOVERED</span>
+      <h3 class="discovery-title" id="discoveryTitle"></h3>
+      <div class="discovery-body" id="discoveryBody"></div>
+      <button class="action-btn discovery-close" id="discoveryCloseBtn">[ RETURN TO ROOM ]</button>
+    </div>
+  </aside>
 
   <!-- ═══════════════════════════════════════════════════
        TRANSITION OVERLAY
@@ -166,18 +406,20 @@
   <div class="transition-overlay" id="transitionOverlay" aria-hidden="true"></div>
 
   <!-- ═══════════════════════════════════════════════════
-       AMBIENT AUDIO (OFF by default)
+       AMBIENT AUDIO
   ═══════════════════════════════════════════════════ -->
-  <audio id="ambientAudio" loop preload="none">
-    <!-- Served from /audio/ — user must enable sound -->
-  </audio>
+  <audio id="ambientAudio" loop preload="none"></audio>
 
   <!-- Scripts -->
   <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/canvas-opening.js"></script>
   <script src="js/canvas-exterior.js"></script>
-  <script src="js/canvas-interior.js"></script>
+  <script src="js/canvas-floor1.js"></script>
+  <script src="js/canvas-floor2.js"></script>
+  <script src="js/canvas-floor3.js"></script>
+  <script src="js/canvas-floor4.js"></script>
+  <script src="js/canvas-floor5.js"></script>
   <script src="js/scenes.js"></script>
   <script src="js/app.js"></script>
 </body>
