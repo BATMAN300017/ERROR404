@@ -1,0 +1,16 @@
+<!-- GitHub Pages 404 redirect to the main experience -->
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8"/>
+  <meta http-equiv="refresh" content="0;url=/" />
+  <title>The Last Lighthouse — 404</title>
+</head>
+<body>
+  <script>
+    // Preserve the path for client-side routing if needed later
+    sessionStorage.setItem('redirectPath', window.location.pathname);
+    window.location.replace('/ERROR404/' + window.location.pathname.replace('/ERROR404','').replace(/^\//,''));
+  </script>
+</body>
+</html>

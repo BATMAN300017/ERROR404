@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Last Lighthouse — 404</title>
+  <meta name="description" content="Somewhere beyond the edge of the known world, there is a lighthouse." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════
+       HUD (always visible)
+  ═══════════════════════════════════════════════════ -->
+  <header class="hud" id="hud" aria-label="Site navigation">
+    <div class="hud__brand">
+      <span class="hud__title">THE LAST LIGHTHOUSE</span>
+      <span class="hud__subtitle">SOMEWHERE BEYOND THE MAP</span>
+    </div>
+    <button class="hud__sound" id="soundToggle" aria-label="Toggle sound" aria-pressed="false">
+      <svg class="sound-icon sound-off" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="22" y1="9" x2="16" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="16" y1="9" x2="22" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <svg class="sound-icon sound-on" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M15.54 8.46C16.48 9.4 17 10.67 17 12C17 13.33 16.48 14.6 15.54 15.54" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M19.07 4.93C20.95 6.81 22 9.34 22 12C22 14.66 20.95 17.19 19.07 19.07" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════
+       SCENE WRAPPER
+  ═══════════════════════════════════════════════════ -->
+  <main class="stage" id="stage" aria-live="polite">
+
+    <!-- ─────────────────────────────────────────────
+         SCENE 1 — OPENING
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--opening" id="scene-opening" data-scene="opening">
+
+      <!-- Canvas environment (JS draws the landscape) -->
+      <canvas class="env-canvas" id="openingCanvas" aria-hidden="true"></canvas>
+
+      <!-- Film grain overlay -->
+      <div class="grain" aria-hidden="true"></div>
+
+      <!-- Vignette -->
+      <div class="vignette" aria-hidden="true"></div>
+
+      <!-- Narrative content -->
+      <div class="opening__content">
+        <p class="opening__line line--first" id="line1" aria-atomic="true">
+          THE SEA DOESN'T BRING PEOPLE HERE BY ACCIDENT.
+        </p>
+        <p class="opening__line line--question" id="line2" aria-atomic="true">
+          Were you supposed to find this place?
+        </p>
+
+        <nav class="choices" id="choicesNav" aria-label="Choose your arrival">
+          <button class="choice" data-choice="1" data-text="I was looking for something I lost.">
+            <span class="choice__num">I.</span>
+            <span class="choice__text">I was looking for something I lost.</span>
+          </button>
+          <button class="choice" data-choice="2" data-text="I followed a light that shouldn't exist.">
+            <span class="choice__num">II.</span>
+            <span class="choice__text">I followed a light that shouldn't exist.</span>
+          </button>
+          <button class="choice" data-choice="3" data-text="I was searching for a place I remember.">
+            <span class="choice__num">III.</span>
+            <span class="choice__text">I was searching for a place I remember.</span>
+          </button>
+          <button class="choice" data-choice="4" data-text="I don't know how I got here.">
+            <span class="choice__num">IV.</span>
+            <span class="choice__text">I don't know how I got here.</span>
+          </button>
+        </nav>
+      </div>
+
+    </section><!-- /scene-opening -->
+
+
+    <!-- ─────────────────────────────────────────────
+         SCENE 2 — LIGHTHOUSE EXTERIOR
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--exterior" id="scene-exterior" data-scene="exterior">
+
+      <canvas class="env-canvas" id="exteriorCanvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <!-- Cinematic letterbox bars -->
+      <div class="letterbox letterbox--top" aria-hidden="true"></div>
+      <div class="letterbox letterbox--bottom" aria-hidden="true"></div>
+
+      <div class="exterior__content">
+        <p class="exterior__greeting" id="exteriorGreeting"></p>
+        <p class="exterior__subtext" id="exteriorSubtext">
+          The lighthouse does not appear on any map.<br/>
+          And yet — here you are.
+        </p>
+        <div class="exterior__actions">
+          <button class="action-btn" id="approachBtn">Approach the door</button>
+        </div>
+      </div>
+
+    </section><!-- /scene-exterior -->
+
+  </main><!-- /stage -->
+
+  <!-- ═══════════════════════════════════════════════════
+       TRANSITION OVERLAY
+  ═══════════════════════════════════════════════════ -->
+  <div class="transition-overlay" id="transitionOverlay" aria-hidden="true"></div>
+
+  <!-- ═══════════════════════════════════════════════════
+       AMBIENT AUDIO (OFF by default)
+  ═══════════════════════════════════════════════════ -->
+  <audio id="ambientAudio" loop preload="none">
+    <!-- Served from /audio/ — user must enable sound -->
+  </audio>
+
+  <!-- Scripts -->
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/canvas-opening.js"></script>
+  <script src="js/canvas-exterior.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
