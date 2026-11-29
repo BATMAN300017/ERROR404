@@ -20,6 +20,7 @@
   let W, H, dpr;
   let raf;
   let t = 0;
+  let _stopped = false;
 
   // ── Palette
   const C = {
@@ -34,8 +35,8 @@
   // ── Resize handling
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.clientWidth;
-    H = canvas.clientHeight;
+    W = canvas.clientWidth || window.innerWidth || 800;
+    H = canvas.clientHeight || window.innerHeight || 600;
     canvas.width  = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -237,12 +238,12 @@
 
   // ── Ocean
   const waveSeeds = Array.from({ length: 8 }, (_, i) => ({
-    amp:   H * (.008 + i * .002),
-    freq:  .003 + i * .0008,
-    speed: .0004 + i * .00015,
-    phase: Math.random() * Math.PI * 2,
-    y:     .72 + i * .035,
-    alpha: .15 + i * .06,
+    ampFrac: .008 + i * .002,
+    freq:    .003 + i * .0008,
+    speed:   .0004 + i * .00015,
+    phase:   Math.random() * Math.PI * 2,
+    y:       .72 + i * .035,
+    alpha:   .15 + i * .06,
   }));
 
   function drawOcean() {
@@ -259,19 +260,20 @@
     // Wave layers
     waveSeeds.forEach(ws => {
       const baseY = ws.y * H;
+      const amp = ws.ampFrac * H;
       ctx.beginPath();
       ctx.moveTo(0, baseY);
       for (let x = 0; x <= W; x += 4) {
         const y = baseY
-          + Math.sin(x * ws.freq + t * ws.speed + ws.phase) * ws.amp
-          + Math.sin(x * ws.freq * 1.7 + t * ws.speed * .6 + ws.phase * 1.3) * ws.amp * .4;
+          + Math.sin(x * ws.freq + t * ws.speed + ws.phase) * amp
+          + Math.sin(x * ws.freq * 1.7 + t * ws.speed * .6 + ws.phase * 1.3) * amp * .4;
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
       ctx.lineTo(0, H);
       ctx.closePath();
 
-      const wg = ctx.createLinearGradient(0, baseY - ws.amp, 0, baseY + ws.amp * 2);
+      const wg = ctx.createLinearGradient(0, Math.max(0, baseY - amp), 0, baseY + amp * 2);
       wg.addColorStop(0,   `rgba(155,200,232,${ws.alpha * .3})`);
       wg.addColorStop(.5,  `rgba(16,28,43,${ws.alpha})`);
       wg.addColorStop(1,   `rgba(8,13,20,${ws.alpha * 1.2})`);
@@ -283,10 +285,10 @@
     const shimmerX = W * 0.5;
     for (let i = 0; i < 6; i++) {
       const sy = horizonY + H * (.05 + i * .06) + Math.sin(t * .0012 + i) * H * .012;
-      const sw = (6 - i) * 12 + Math.sin(t * .0008 + i * 1.5) * 20;
+      const sw = Math.max(4, (6 - i) * 12 + Math.sin(t * .0008 + i * 1.5) * 20);
       const sg = ctx.createLinearGradient(shimmerX - sw, sy, shimmerX + sw, sy + 4);
       sg.addColorStop(0,   'rgba(155,200,232,0)');
-      sg.addColorStop(.5,  `rgba(155,200,232,${.07 - i * .009})`);
+      sg.addColorStop(.5,  `rgba(155,200,232,${Math.max(0, .07 - i * .009)})`);
       sg.addColorStop(1,   'rgba(155,200,232,0)');
       ctx.beginPath();
       ctx.rect(shimmerX - sw, sy, sw * 2, 3);
@@ -386,6 +388,7 @@
 
   // ── Main render loop
   function render() {
+    if (_stopped) return;
     t++;
     ctx.clearRect(0, 0, W, H);
 
@@ -404,8 +407,14 @@
 
   // ── Init
   function init() {
+    _stopped = false;
     resize();
     render();
+  }
+
+  function stop() {
+    _stopped = true;
+    if (raf) cancelAnimationFrame(raf);
   }
 
   window.addEventListener('resize', () => {
@@ -413,5 +422,5 @@
   });
 
   // Start when DOM is ready (called from app.js)
-  window.OpeningCanvas = { init, stop: () => cancelAnimationFrame(raf) };
+  window.OpeningCanvas = { init, stop };
 })();

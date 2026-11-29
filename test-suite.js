@@ -122,7 +122,7 @@ function runTests() {
       assert(!page404Content.includes('http-equiv="refresh"'), `404.html does NOT redirect with http-equiv refresh`);
       assert(page404Content.includes('THE LAST LIGHTHOUSE'), `404.html contains the full Last Lighthouse experience`);
       assert(page404Content.includes('<base href="/" />'), `404.html specifies <base href="/" /> for deep path asset resolution`);
-      assert(page404Content.includes('href="/css/main.css"'), `404.html uses root-relative stylesheet link`);
+      assert(page404Content.includes('href="/css/main.css'), `404.html uses root-relative stylesheet link`);
       assert(page404Content.includes('src="/js/app.js"'), `404.html uses root-relative script links`);
 
       console.log(`\n======================================================`);

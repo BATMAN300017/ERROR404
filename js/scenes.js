@@ -26,7 +26,9 @@ const SceneManager = (() => {
     };
   }
 
-  const overlay = document.getElementById('transitionOverlay');
+  function getOverlay() {
+    return document.getElementById('transitionOverlay');
+  }
 
   // Which canvas controller belongs to which scene
   const CANVAS_CONTROLLERS = {
@@ -42,71 +44,143 @@ const SceneManager = (() => {
 
   let activeScene = null;
   let _activeController = null;
+  let _isTransitioning = false;
+  let _currentTransitionPromise = null;
 
   // ── Show first scene (no transition)
   function showInitial(sceneId) {
     const scenes = getScenes();
     const el = scenes[sceneId];
-    if (!el) return;
+    if (!el) {
+      console.warn('[SceneManager] Initial scene element not found:', sceneId);
+      return;
+    }
+
+    // Ensure only this scene has is-active
+    Object.values(scenes).forEach(s => {
+      if (s && s !== el) s.classList.remove('is-active');
+    });
+
     el.classList.add('is-active');
     activeScene = sceneId;
-    const ctrl = CANVAS_CONTROLLERS[sceneId]?.();
-    if (ctrl) { _activeController = ctrl; ctrl.init(); }
+
+    try {
+      const ctrl = CANVAS_CONTROLLERS[sceneId]?.();
+      if (ctrl) {
+        _activeController = ctrl;
+        ctrl.init();
+      }
+    } catch (err) {
+      console.error(`[SceneManager] Error initializing canvas for initial scene "${sceneId}":`, err);
+    }
   }
 
   // ── Transition to a new scene
-  function transitionTo(sceneId, { duration = 1400, hold = 400 } = {}) {
-    return new Promise((resolve) => {
-      if (sceneId === activeScene) { resolve(); return; }
+  function transitionTo(sceneId, { duration = 600, hold = 150 } = {}) {
+    if (sceneId === activeScene && !_isTransitioning) {
+      return Promise.resolve();
+    }
 
-      const scenes = getScenes();
-      const nextEl = scenes[sceneId];
-      if (!nextEl) {
-        console.warn('Scene not found:', sceneId);
+    if (_isTransitioning) {
+      // Rapid repeated clicks: return active transition promise to prevent state corruption
+      return _currentTransitionPromise || Promise.resolve();
+    }
+
+    const scenes = getScenes();
+    const nextEl = scenes[sceneId];
+    if (!nextEl) {
+      console.warn('[SceneManager] Scene not found:', sceneId);
+      return Promise.resolve();
+    }
+
+    const overlay = getOverlay();
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animDuration = prefersReducedMotion ? 50 : duration;
+    const animHold = prefersReducedMotion ? 50 : hold;
+
+    _isTransitioning = true;
+
+    _currentTransitionPromise = new Promise((resolve) => {
+      let isSettled = false;
+      const settle = () => {
+        if (isSettled) return;
+        isSettled = true;
+        _isTransitioning = false;
+        _currentTransitionPromise = null;
+        if (overlay) {
+          overlay.classList.remove('fade-in');
+          overlay.classList.remove('fade-out');
+        }
         resolve();
-        return;
-      }
+      };
 
-      // Update state
-      LighthouseState.set({ currentScene: sceneId });
-      if (sceneId.startsWith('floor')) {
-        const floorNum = parseInt(sceneId.replace('floor', ''), 10);
-        LighthouseState.set({ currentFloor: floorNum });
-        LighthouseState.unlockFloor(floorNum);
-      }
+      // Watchdog timeout to prevent overlay from getting permanently stuck
+      const maxTimeout = animDuration * 2 + animHold + 1200;
+      const watchdog = setTimeout(() => {
+        console.warn(`[SceneManager] Transition watchdog triggered for scene: ${sceneId}`);
+        settle();
+      }, maxTimeout);
 
       // 1. Fade to black
-      overlay.classList.remove('fade-out');
-      overlay.classList.add('fade-in');
+      if (overlay) {
+        overlay.classList.remove('fade-out');
+        overlay.classList.add('fade-in');
+      }
 
       setTimeout(() => {
-        // 2. During black: hide old, stop old canvas
-        const oldEl = activeScene ? scenes[activeScene] : null;
-        if (oldEl) {
-          oldEl.classList.remove('is-active');
+        // 2. During black: deactivate all other scenes, stop old canvas
+        try {
           _activeController?.stop?.();
-          _activeController = null;
+        } catch (err) {
+          console.error('[SceneManager] Error stopping active canvas:', err);
         }
+        _activeController = null;
 
-        // Start the new scene's canvas while still black
-        const ctrl = CANVAS_CONTROLLERS[sceneId]?.();
-        if (ctrl) { _activeController = ctrl; ctrl.init(); }
+        Object.values(scenes).forEach(s => {
+          if (s && s !== nextEl) s.classList.remove('is-active');
+        });
+
+        // Start new scene canvas
+        try {
+          const ctrl = CANVAS_CONTROLLERS[sceneId]?.();
+          if (ctrl) {
+            _activeController = ctrl;
+            ctrl.init();
+          }
+        } catch (err) {
+          console.error(`[SceneManager] Error initializing canvas for scene "${sceneId}":`, err);
+        }
 
         nextEl.classList.add('is-active');
         activeScene = sceneId;
 
+        // Synchronize state with scene activation
+        if (window.LighthouseState) {
+          LighthouseState.set({ currentScene: sceneId });
+          if (sceneId.startsWith('floor')) {
+            const floorNum = parseInt(sceneId.replace('floor', ''), 10);
+            LighthouseState.set({ currentFloor: floorNum });
+            LighthouseState.unlockFloor(floorNum);
+          }
+        }
+
         // 3. Brief hold in black, then fade in
         setTimeout(() => {
-          overlay.classList.remove('fade-in');
-          overlay.classList.add('fade-out');
+          if (overlay) {
+            overlay.classList.remove('fade-in');
+            overlay.classList.add('fade-out');
+          }
 
           setTimeout(() => {
-            resolve();
-          }, duration);
-        }, hold);
+            clearTimeout(watchdog);
+            settle();
+          }, animDuration);
+        }, animHold);
 
-      }, duration);
+      }, animDuration);
     });
+
+    return _currentTransitionPromise;
   }
 
   function getCurrentScene() {

@@ -24,8 +24,8 @@
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.clientWidth;
-    H = canvas.clientHeight;
+    W = canvas.clientWidth || window.innerWidth || 800;
+    H = canvas.clientHeight || window.innerHeight || 600;
     canvas.width  = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

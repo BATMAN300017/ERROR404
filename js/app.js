@@ -195,15 +195,30 @@
   // ══════════════════════════════════════════════════════════════
 
   function boot() {
-    SceneManager.showInitial('opening');
+    console.log('[The Last Lighthouse] Initializing interactive narrative experience...');
+    try {
+      bindEvents();
+      subscribeState();
+    } catch (err) {
+      console.error('[The Last Lighthouse] Error binding event handlers:', err);
+    }
 
-    setTimeout(() => line1?.classList.add('is-visible'), 800);
-    setTimeout(() => line2?.classList.add('is-visible'), 2600);
-    setTimeout(() => choicesNav?.classList.add('is-visible'), 4200);
-    setTimeout(() => document.getElementById('openingEscape')?.classList.add('is-visible'), 4600);
+    try {
+      SceneManager.showInitial('opening');
+    } catch (err) {
+      console.error('[The Last Lighthouse] Error displaying initial opening scene:', err);
+    }
 
-    bindEvents();
-    subscribeState();
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tLine1 = prefersReducedMotion ? 50 : 800;
+    const tLine2 = prefersReducedMotion ? 150 : 2600;
+    const tChoices = prefersReducedMotion ? 250 : 4200;
+    const tEscape = prefersReducedMotion ? 300 : 4600;
+
+    setTimeout(() => line1?.classList.add('is-visible'), tLine1);
+    setTimeout(() => line2?.classList.add('is-visible'), tLine2);
+    setTimeout(() => choicesNav?.classList.add('is-visible'), tChoices);
+    setTimeout(() => document.getElementById('openingEscape')?.classList.add('is-visible'), tEscape);
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -212,7 +227,7 @@
 
   function bindEvents() {
     // Sound toggle
-    soundBtn.addEventListener('click', () => {
+    soundBtn?.addEventListener('click', () => {
       const nowOn = LighthouseAudio.toggle();
       soundBtn.setAttribute('aria-pressed', String(nowOn));
       LighthouseState.set({ soundEnabled: nowOn });
@@ -247,7 +262,10 @@
     });
 
     ascendFloor2Btn?.addEventListener('click', () => goToFloor(2));
-    exitShoreBtn?.addEventListener('click', () => SceneManager.transitionTo('exterior'));
+    exitShoreBtn?.addEventListener('click', () => {
+      if (enterBtn) enterBtn.disabled = false;
+      SceneManager.transitionTo('exterior');
+    });
 
     // Floor 2: Staircase interactions
     scratchItems.forEach(item => {
@@ -300,7 +318,10 @@
     // Floor 5: Terminal activation
     terminalPowerBtn?.addEventListener('click', activateTerminal);
     descendFloor4Btn?.addEventListener('click', () => goToFloor(4));
-    returnShoreBtn?.addEventListener('click', () => SceneManager.transitionTo('exterior'));
+    returnShoreBtn?.addEventListener('click', () => {
+      if (enterBtn) enterBtn.disabled = false;
+      SceneManager.transitionTo('exterior');
+    });
 
     // Final Revelation & Ending choices
     returnWorldBtn?.addEventListener('click', navigateHome);
@@ -328,8 +349,12 @@
 
     hudPrevBtn?.addEventListener('click', () => {
       const cur = LighthouseState.get('currentFloor') || 1;
-      if (cur > 1) goToFloor(cur - 1);
-      else SceneManager.transitionTo('exterior');
+      if (cur > 1) {
+        goToFloor(cur - 1);
+      } else {
+        if (enterBtn) enterBtn.disabled = false;
+        SceneManager.transitionTo('exterior');
+      }
     });
 
     hudNextBtn?.addEventListener('click', () => {
@@ -339,6 +364,7 @@
     });
 
     hudExitBtn?.addEventListener('click', () => {
+      if (enterBtn) enterBtn.disabled = false;
       SceneManager.transitionTo('exterior');
     });
   }
@@ -364,19 +390,27 @@
   }
 
   function runExteriorSequence(choiceNum) {
+    if (enterBtn) enterBtn.disabled = false;
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tLine = prefersReducedMotion ? 100 : 1200;
+    const tRock = prefersReducedMotion ? 200 : 3200;
+    const tFooter = prefersReducedMotion ? 300 : 5000;
+
     setTimeout(() => {
       const text = EXTERIOR_DIALOGUE[choiceNum] || EXTERIOR_DIALOGUE[4];
-      extLine1.textContent = text;
-      extLine1.classList.add('is-visible');
-    }, 1200);
+      if (extLine1) {
+        extLine1.textContent = text;
+        extLine1.classList.add('is-visible');
+      }
+    }, tLine);
 
     setTimeout(() => {
       rockInscription?.classList.add('is-visible');
-    }, 3200);
+    }, tRock);
 
     setTimeout(() => {
       exteriorFooter?.classList.add('is-visible');
-    }, 5000);
+    }, tFooter);
   }
 
   function revealRockInscription() {
@@ -445,6 +479,8 @@
     if (!data) return;
 
     LighthouseState.markClue(`floor1_${key}`, data.title);
+    LighthouseState.unlockFloor(2);
+    updateHUDNav(1);
     LighthouseAudio.playDiscoveryChime();
     showDiscoveryModal(data.eyebrow, data.title, data.body);
   }
@@ -461,6 +497,8 @@
     if (stairClimbCount >= 2) {
       revealingInscr?.classList.add('is-revealed');
       LighthouseState.markClue('floor2_revealed_inscription', revealingInscr.textContent.trim());
+      LighthouseState.unlockFloor(3);
+      updateHUDNav(2);
     }
 
     if (stairClimbCount >= 3) {
@@ -478,6 +516,11 @@
     if (!data) return;
 
     LighthouseState.markClue(`floor3_window_${windowId}`, data.title);
+    LighthouseState.unlockFloor(4);
+    updateHUDNav(3);
+    LighthouseAudio.playDiscoveryChime();
+    showDiscoveryModal(data.eyebrow, data.title, data.body);
+  }
     LighthouseAudio.playDiscoveryChime();
     showDiscoveryModal(data.eyebrow, data.title, data.body);
   }
@@ -686,7 +729,11 @@
     });
   }
 
-  // Start app
-  boot();
+  // Start app when DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 
 })();

@@ -44,7 +44,7 @@ function serveFile(res, filePath, statusCode = 200) {
 
     res.writeHead(statusCode, {
       'Content-Type': contentType,
-      'Cache-Control': statusCode === 404 ? 'no-cache' : 'public, max-age=3600',
+      'Cache-Control': 'no-cache, must-revalidate',
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(data);
