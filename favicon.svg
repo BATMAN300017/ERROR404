@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="12" fill="#060c16"/>
+  <!-- Storm Ocean -->
+  <path d="M0 48 Q 16 44 32 48 T 64 48 L 64 64 L 0 64 Z" fill="#101c2b"/>
+  <!-- Rocky Base -->
+  <polygon points="20,48 44,48 40,42 24,42" fill="#182430"/>
+  <!-- Lighthouse Tower -->
+  <polygon points="26,42 38,42 36,18 28,18" fill="#2a3b4c"/>
+  <rect x="25" y="16" width="14" height="2" fill="#111a24"/>
+  <!-- Lantern Room -->
+  <rect x="27" y="10" width="10" height="6" fill="#9bc8e8" opacity="0.85"/>
+  <polygon points="25,10 39,10 32,4" fill="#111a24"/>
+  <!-- Lighthouse Cold Beam -->
+  <polygon points="32,13 64,2 64,24" fill="#9bc8e8" opacity="0.4"/>
+  <polygon points="32,13 0,2 0,24" fill="#9bc8e8" opacity="0.4"/>
+</svg>
