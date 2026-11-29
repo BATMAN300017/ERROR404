@@ -10,6 +10,7 @@ const SceneManager = (() => {
   const SCENES = {
     opening:  document.getElementById('scene-opening'),
     exterior: document.getElementById('scene-exterior'),
+    interior: document.getElementById('scene-interior'),
   };
 
   const overlay = document.getElementById('transitionOverlay');
@@ -18,6 +19,7 @@ const SceneManager = (() => {
   const CANVAS_CONTROLLERS = {
     opening:  () => window.OpeningCanvas,
     exterior: () => window.ExteriorCanvas,
+    interior: () => window.InteriorCanvas,
   };
 
   let activeScene = null;

@@ -86,30 +86,77 @@
 
 
     <!-- ─────────────────────────────────────────────
-         SCENE 2 — LIGHTHOUSE EXTERIOR
+         SCENE 2 — ARRIVAL AT THE LIGHTHOUSE
     ───────────────────────────────────────────── -->
     <section class="scene scene--exterior" id="scene-exterior" data-scene="exterior">
 
       <canvas class="env-canvas" id="exteriorCanvas" aria-hidden="true"></canvas>
       <div class="grain" aria-hidden="true"></div>
-      <div class="vignette" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
 
       <!-- Cinematic letterbox bars -->
       <div class="letterbox letterbox--top" aria-hidden="true"></div>
       <div class="letterbox letterbox--bottom" aria-hidden="true"></div>
 
-      <div class="exterior__content">
-        <p class="exterior__greeting" id="exteriorGreeting"></p>
-        <p class="exterior__subtext" id="exteriorSubtext">
-          The lighthouse does not appear on any map.<br/>
-          And yet — here you are.
-        </p>
-        <div class="exterior__actions">
-          <button class="action-btn" id="approachBtn">Approach the door</button>
+      <!-- ── Personalized dialogue lines (revealed one by one) -->
+      <div class="ext-dialogue" id="extDialogue" aria-live="polite">
+        <p class="ext-dialogue__line" id="extLine1"></p>
+      </div>
+
+      <!-- ── Weathered rock with carved inscription -->
+      <div class="rock-inscription" id="rockInscription" aria-label="A weathered rock with a carved inscription" tabindex="0" role="button">
+        <div class="rock-inscription__hint" aria-hidden="true">
+          <span class="rock-hint-icon">◈</span>
+          <span class="rock-hint-text">something is carved here</span>
+        </div>
+        <div class="rock-inscription__text" id="rockText" aria-hidden="true">
+          <span class="rock-inscription__line">Not everyone who arrives here is lost.</span>
+          <span class="rock-inscription__line">Some were looking for something that was never there.</span>
         </div>
       </div>
 
+      <!-- ── Bottom: enter button -->
+      <div class="exterior__footer" id="exteriorFooter">
+        <button class="enter-btn" id="enterBtn" aria-label="Enter the lighthouse">
+          <span class="enter-btn__bracket">[ </span>
+          <span class="enter-btn__text">ENTER THE LIGHTHOUSE</span>
+          <span class="enter-btn__bracket"> ]</span>
+        </button>
+      </div>
+
     </section><!-- /scene-exterior -->
+
+
+    <!-- ─────────────────────────────────────────────
+         SCENE 3 — LIGHTHOUSE INTERIOR (placeholder)
+    ───────────────────────────────────────────── -->
+    <section class="scene scene--interior" id="scene-interior" data-scene="interior">
+
+      <canvas class="env-canvas" id="interiorCanvas" aria-hidden="true"></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="vignette vignette--heavy" aria-hidden="true"></div>
+
+      <div class="interior__content" id="interiorContent">
+        <p class="interior__eyebrow">GROUND FLOOR</p>
+        <p class="interior__line" id="interiorLine1">
+          The door swings shut behind you.
+        </p>
+        <p class="interior__line interior__line--pause" id="interiorLine2">
+          You are inside the lighthouse now.
+        </p>
+        <p class="interior__line interior__line--small" id="interiorLine3">
+          Scratched into the wall beside the stairs, barely readable:
+        </p>
+        <blockquote class="interior__carving" id="interiorCarving">
+          "If you are reading this, you already know<br/>
+          there is no way back. Only up."
+        </blockquote>
+        <div class="interior__actions">
+          <button class="action-btn interior__climb" id="climbBtn">Climb the stairs</button>
+        </div>
+      </div>
+
+    </section><!-- /scene-interior -->
 
   </main><!-- /stage -->
 
@@ -130,6 +177,7 @@
   <script src="js/audio.js"></script>
   <script src="js/canvas-opening.js"></script>
   <script src="js/canvas-exterior.js"></script>
+  <script src="js/canvas-interior.js"></script>
   <script src="js/scenes.js"></script>
   <script src="js/app.js"></script>
 </body>

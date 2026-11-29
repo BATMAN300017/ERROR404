@@ -1,7 +1,19 @@
 /**
- * canvas-exterior.js
- * Renders the exterior scene canvas — a closer view of the lighthouse.
- * Camera effect: lighthouse appears bigger / closer after transition.
+ * canvas-exterior.js — ARRIVAL AT THE LIGHTHOUSE
+ *
+ * The visitor stands on a rocky shoreline, looking almost straight up.
+ * The lighthouse DOMINATES the frame — it fills most of the vertical space.
+ * Visual elements:
+ *   – Massive lighthouse tower filling ~60% of frame height
+ *   – Arched wooden door, visibly ajar with warm amber glow leaking out
+ *   – Stone path leading from bottom-centre toward the door
+ *   – Rough foreground boulders / wet rocks
+ *   – Crashing surf at the base of the rocks (animated foam)
+ *   – Rotating cold-blue beacon at top
+ *   – Dense layered storm clouds
+ *   – Fog banks drifting between viewer and lighthouse
+ *   – Rain streaks
+ *   – Warm window glow from several floors up
  */
 
 (function () {
@@ -14,17 +26,9 @@
   let W, H, dpr;
   let raf;
   let t = 0;
-  let zoom = 1; // animated zoom on scene entry
+  let _stopped = false;
 
-  const C = {
-    navy:  '#080D14',
-    ocean: '#101C2B',
-    storm: '#697783',
-    fog:   '#B8C1C8',
-    cold:  '#9BC8E8',
-    ivory: '#E5DFD2',
-  };
-
+  // ── Resize
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = canvas.clientWidth;
@@ -34,50 +38,51 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // ── Sky
+  // ══════════════════════════════════════════════════
+  // SKY — very dark, oppressive
+  // ══════════════════════════════════════════════════
   function drawSky() {
-    const sg = ctx.createLinearGradient(0, 0, 0, H * .68);
-    sg.addColorStop(0,    '#030508');
-    sg.addColorStop(.3,   '#060B12');
-    sg.addColorStop(.7,   '#0a1520');
-    sg.addColorStop(1,    '#101C2B');
+    const sg = ctx.createLinearGradient(0, 0, 0, H * .62);
+    sg.addColorStop(0,   '#020406');
+    sg.addColorStop(.25, '#050a10');
+    sg.addColorStop(.6,  '#080f1a');
+    sg.addColorStop(1,   '#0d1824');
     ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, W, H * .68);
+    ctx.fillRect(0, 0, W, H * .62);
   }
 
-  // ── Dense storm clouds (closer / larger in exterior scene)
-  function drawStormClouds() {
-    const layers = [
-      { y: .04, speed: .00007, opacity: .7, scale: 1.8 },
-      { y: .12, speed: .00011, opacity: .6, scale: 1.5 },
-      { y: .20, speed: .00015, opacity: .5, scale: 1.2 },
-      { y: .28, speed: .00008, opacity: .38, scale: 2 },
-      { y: .38, speed: .00005, opacity: .25, scale: 2.4 },
-    ];
+  // ══════════════════════════════════════════════════
+  // STORM CLOUDS — massive, low, pressing down
+  // ══════════════════════════════════════════════════
+  const cloudSeeds = [
+    { y:.02, spd:.00006, op:.85, sx:1.9 },
+    { y:.10, spd:.00010, op:.75, sx:1.6 },
+    { y:.18, spd:.00014, op:.65, sx:1.3 },
+    { y:.26, spd:.00007, op:.55, sx:2.1 },
+    { y:.34, spd:.00005, op:.42, sx:2.6 },
+    { y:.42, spd:.00009, op:.30, sx:1.8 },
+  ];
 
-    layers.forEach(layer => {
-      const baseY = layer.y * H;
-      const offset = (t * layer.speed * W) % (W * 2);
-
+  function drawClouds() {
+    cloudSeeds.forEach(layer => {
+      const offset = (t * layer.spd * W) % (W * 2);
       ctx.save();
-      ctx.globalAlpha = layer.opacity;
-
-      for (let pass = -1; pass <= 1; pass++) {
-        const ox = pass * W * 2 - offset;
-        _cloud(ox + W * .05, baseY, layer.scale * 300, layer.scale * 90);
-        _cloud(ox + W * .3,  baseY + H * .025, layer.scale * 240, layer.scale * 75);
-        _cloud(ox + W * .6,  baseY - H * .01, layer.scale * 320, layer.scale * 100);
-        _cloud(ox + W * .88, baseY + H * .02, layer.scale * 200, layer.scale * 70);
+      ctx.globalAlpha = layer.op;
+      for (let p = -1; p <= 1; p++) {
+        const ox = p * W * 2 - offset;
+        _cloud(ox + W * .05, layer.y * H, layer.sx * 310, layer.sx * 95);
+        _cloud(ox + W * .32, layer.y * H + H*.025, layer.sx * 260, layer.sx * 80);
+        _cloud(ox + W * .62, layer.y * H - H*.01,  layer.sx * 340, layer.sx * 105);
+        _cloud(ox + W * .9,  layer.y * H + H*.02,  layer.sx * 220, layer.sx * 75);
       }
-
       ctx.restore();
     });
   }
 
   function _cloud(cx, cy, rw, rh) {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rw);
-    g.addColorStop(0,   'rgba(85,100,112,.75)');
-    g.addColorStop(.45, 'rgba(50,65,78,.5)');
+    g.addColorStop(0,   'rgba(70,85,98,.85)');
+    g.addColorStop(.4,  'rgba(45,58,70,.55)');
     g.addColorStop(1,   'rgba(8,13,20,0)');
     ctx.beginPath();
     ctx.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
@@ -85,26 +90,128 @@
     ctx.fill();
   }
 
-  // ── Lighthouse beam
-  let beamAngle = -Math.PI / 2;
+  // ══════════════════════════════════════════════════
+  // LIGHTHOUSE — DOMINANT. Fills ~65% of frame height.
+  // ══════════════════════════════════════════════════
+  let beamAngle = -Math.PI * .5;
 
-  function drawBeam() {
+  function drawLighthouse() {
     beamAngle += 0.004;
-    const lhX = W * 0.5;
-    const lhY = H * 0.28;
-    const beamLen = W * 1.6;
-    const spread = 0.055;
+
+    const lhX    = W * .50;
+    const groundY = H * .62;   // horizon / rock base level
+
+    // Tower proportions — very tall, narrowing sharply
+    const baseW  = W * .085;   // wide base
+    const topW   = W * .030;   // narrow top
+    const towerH = H * .65;    // tall!
+    const topY   = groundY - towerH;
+
+    // ── BEAM (draw first so tower silhouette sits over its base)
+    _drawBeam(lhX, topY + H * .028, beamAngle);
+
+    // ── TOWER BODY
+    ctx.save();
+    // Slight texture: dark gradient across width
+    const tg = ctx.createLinearGradient(lhX - baseW, 0, lhX + baseW, 0);
+    tg.addColorStop(0,   '#040710');
+    tg.addColorStop(.18, '#0c1420');
+    tg.addColorStop(.5,  '#111d2a');
+    tg.addColorStop(.82, '#0c1420');
+    tg.addColorStop(1,   '#040710');
+    ctx.beginPath();
+    ctx.moveTo(lhX - baseW, groundY);
+    ctx.lineTo(lhX - topW,  topY);
+    ctx.lineTo(lhX + topW,  topY);
+    ctx.lineTo(lhX + baseW, groundY);
+    ctx.closePath();
+    ctx.fillStyle = tg;
+    ctx.fill();
+
+    // Stone-texture horizontal lines
+    for (let i = 0; i < 28; i++) {
+      const fy = topY + (towerH * i) / 28;
+      const fw = topW + (baseW - topW) * (i / 28);
+      ctx.beginPath();
+      ctx.moveTo(lhX - fw, fy);
+      ctx.lineTo(lhX + fw, fy);
+      ctx.strokeStyle = `rgba(4,7,16,${.35 + (i % 2) * .15})`;
+      ctx.lineWidth = i % 3 === 0 ? 1.5 : .7;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // ── WINDOWS (5 visible floors, warm amber glow)
+    for (let i = 0; i < 5; i++) {
+      const wy = topY + towerH * (.12 + i * .14);
+      const frac = i / 28;
+      const fw = topW + (baseW - topW) * ((towerH * (.12 + i*.14)) / towerH);
+      const ww = fw * .55;
+      const wh = ww * 1.7;
+
+      // Window frame
+      ctx.strokeStyle = 'rgba(60,50,30,.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lhX - ww / 2, wy, ww, wh);
+
+      // Amber glow from within
+      const pulse = .18 + .06 * Math.sin(t * .006 + i * 1.4);
+      const wg = ctx.createRadialGradient(lhX, wy + wh * .5, 0, lhX, wy + wh * .5, fw * 2.5);
+      wg.addColorStop(0,   `rgba(240,200,120,${pulse})`);
+      wg.addColorStop(.4,  `rgba(220,170,80,${pulse * .4})`);
+      wg.addColorStop(1,   'rgba(220,170,80,0)');
+      ctx.beginPath();
+      ctx.ellipse(lhX, wy + wh * .5, fw * 2.5, wh * 1.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = wg;
+      ctx.fill();
+    }
+
+    // ── LANTERN ROOM
+    const capH = H * .042;
+    const capW = topW * 1.85;
+    // Cap box
+    ctx.fillStyle = '#060b15';
+    ctx.fillRect(lhX - capW, topY - capH, capW * 2, capH);
+    // Railing
+    ctx.fillStyle = 'rgba(90,110,130,.5)';
+    ctx.fillRect(lhX - capW * 1.15, topY - capH - 2, capW * 2.3, 4);
+    // Railing posts
+    for (let p = -4; p <= 4; p++) {
+      ctx.fillStyle = 'rgba(70,90,110,.4)';
+      ctx.fillRect(lhX + p * (capW / 4) - 1, topY - capH - H * .02, 2, H * .02);
+    }
+    // Roof cone
+    ctx.beginPath();
+    ctx.moveTo(lhX - capW * .95, topY - capH);
+    ctx.lineTo(lhX, topY - capH - H * .04);
+    ctx.lineTo(lhX + capW * .95, topY - capH);
+    ctx.closePath();
+    ctx.fillStyle = '#040810';
+    ctx.fill();
+    // Cap border glow
+    ctx.strokeStyle = 'rgba(155,200,232,.12)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(lhX - capW, topY - capH, capW * 2, capH);
+
+    // ── DOOR (arched, ajar — lower portion of tower)
+    _drawDoor(lhX, groundY, topW, towerH);
+  }
+
+  function _drawBeam(lhX, lhY, angle) {
+    const beamLen = W * 1.8;
+    const spread  = 0.06;
 
     for (const side of [-1, 1]) {
-      const a1 = beamAngle + side * spread;
-      const a2 = beamAngle + side * spread * .05;
+      const a1 = angle + side * spread;
+      const a2 = angle + side * spread * .04;
       const x1 = lhX + Math.cos(a1) * beamLen;
       const y1 = lhY + Math.sin(a1) * beamLen;
       const x2 = lhX + Math.cos(a2) * beamLen;
       const y2 = lhY + Math.sin(a2) * beamLen;
       const g = ctx.createLinearGradient(lhX, lhY, (x1+x2)/2, (y1+y2)/2);
-      g.addColorStop(0,   'rgba(155,200,232,.30)');
-      g.addColorStop(.25, 'rgba(155,200,232,.14)');
+      g.addColorStop(0,   'rgba(155,200,232,.34)');
+      g.addColorStop(.2,  'rgba(155,200,232,.16)');
+      g.addColorStop(.6,  'rgba(155,200,232,.06)');
       g.addColorStop(1,   'rgba(155,200,232,0)');
       ctx.beginPath();
       ctx.moveTo(lhX, lhY);
@@ -115,226 +222,241 @@
       ctx.fill();
     }
 
-    // Central line
-    const cx = lhX + Math.cos(beamAngle) * beamLen * .65;
-    const cy = lhY + Math.sin(beamAngle) * beamLen * .65;
+    // Core beam line
+    const cx = lhX + Math.cos(angle) * beamLen * .7;
+    const cy = lhY + Math.sin(angle) * beamLen * .7;
     const lineG = ctx.createLinearGradient(lhX, lhY, cx, cy);
-    lineG.addColorStop(0,   'rgba(229,223,210,.65)');
-    lineG.addColorStop(.4,  'rgba(155,200,232,.30)');
+    lineG.addColorStop(0,   'rgba(240,250,255,.75)');
+    lineG.addColorStop(.3,  'rgba(155,200,232,.35)');
     lineG.addColorStop(1,   'rgba(155,200,232,0)');
     ctx.beginPath();
     ctx.moveTo(lhX, lhY);
     ctx.lineTo(cx, cy);
     ctx.strokeStyle = lineG;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Halo glow
-    const halo = ctx.createRadialGradient(lhX, lhY, 0, lhX, lhY, 40);
-    halo.addColorStop(0,   'rgba(229,223,210,.35)');
-    halo.addColorStop(.3,  'rgba(155,200,232,.15)');
+    // Lens halo
+    const haloR = 24 + 6 * Math.abs(Math.sin(t * .05));
+    const halo = ctx.createRadialGradient(lhX, lhY, 0, lhX, lhY, haloR * 2.5);
+    halo.addColorStop(0,   'rgba(240,250,255,.55)');
+    halo.addColorStop(.3,  'rgba(155,200,232,.22)');
     halo.addColorStop(1,   'rgba(155,200,232,0)');
     ctx.beginPath();
-    ctx.arc(lhX, lhY, 40, 0, Math.PI * 2);
+    ctx.arc(lhX, lhY, haloR * 2.5, 0, Math.PI * 2);
     ctx.fillStyle = halo;
     ctx.fill();
   }
 
-  // ── Lighthouse — larger, closer
-  function drawLighthouse() {
-    const lhX = W * 0.5;
-    const groundY = H * .68;
-
-    const baseW  = W * .055;
-    const topW   = W * .028;
-    const towerH = H * .44;
-    const topY   = groundY - towerH;
-
-    // Tower body
-    ctx.beginPath();
-    ctx.moveTo(lhX - baseW, groundY);
-    ctx.lineTo(lhX - topW,  topY);
-    ctx.lineTo(lhX + topW,  topY);
-    ctx.lineTo(lhX + baseW, groundY);
-    ctx.closePath();
-
-    const tg = ctx.createLinearGradient(lhX - baseW, 0, lhX + baseW, 0);
-    tg.addColorStop(0,   '#050810');
-    tg.addColorStop(.3,  '#0d1520');
-    tg.addColorStop(.7,  '#0a1218');
-    tg.addColorStop(1,   '#050810');
-    ctx.fillStyle = tg;
-    ctx.fill();
-
-    // Bands
-    const bands = 6;
-    for (let i = 1; i < bands; i++) {
-      const fy  = topY + (towerH * i) / bands;
-      const fwt = topW + (baseW - topW) * (i / bands);
-      ctx.beginPath();
-      ctx.rect(lhX - fwt, fy - 1.5, fwt * 2, 3);
-      ctx.fillStyle = 'rgba(5,8,16,.85)';
-      ctx.fill();
-    }
-
-    // Windows — faint amber glow
-    for (let i = 0; i < 5; i++) {
-      const wy = topY + towerH * (.12 + i * .15);
-      const ww = topW * .6 - i * 1;
-      const wh = ww * 1.6;
-      ctx.beginPath();
-      ctx.rect(lhX - ww / 2, wy, ww, wh);
-      const wg = ctx.createRadialGradient(lhX, wy + wh / 2, 0, lhX, wy + wh / 2, ww * 2.5);
-      wg.addColorStop(0,   'rgba(229,210,160,.22)');
-      wg.addColorStop(.5,  'rgba(229,200,120,.08)');
-      wg.addColorStop(1,   'rgba(229,200,120,0)');
-      ctx.fillStyle = wg;
-      ctx.fill();
-      // window outline
-      ctx.strokeStyle = 'rgba(229,210,160,.18)';
-      ctx.lineWidth = .5;
-      ctx.strokeRect(lhX - ww / 2, wy, ww, wh);
-    }
-
-    // Lantern room
-    const capH = H * .038;
-    const capW = topW * 1.75;
-    ctx.beginPath();
-    ctx.rect(lhX - capW, topY - capH, capW * 2, capH);
-    ctx.fillStyle = '#070C14';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(155,200,232,.15)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(lhX - capW, topY - capH, capW * 2, capH);
-
-    // Roof
-    ctx.beginPath();
-    ctx.moveTo(lhX - capW * .9, topY - capH);
-    ctx.lineTo(lhX, topY - capH - H * .035);
-    ctx.lineTo(lhX + capW * .9, topY - capH);
-    ctx.closePath();
-    ctx.fillStyle = '#040710';
-    ctx.fill();
-
-    // Railing
-    ctx.beginPath();
-    ctx.rect(lhX - capW * 1.1, topY - capH + 2, capW * 2.2, 3);
-    ctx.fillStyle = 'rgba(100,120,140,.4)';
-    ctx.fill();
-
-    // Door at base
-    const doorW = topW * .8;
-    const doorH = towerH * .08;
+  function _drawDoor(lhX, groundY, topW, towerH) {
+    // Door proportions — lower 10% of tower
+    const doorW = topW * 1.05;
+    const doorH = towerH * .10;
     const doorY = groundY - doorH;
+    const archR = doorW * .5;
+
+    // ── Door frame / stone arch (slightly wider)
     ctx.beginPath();
-    // arched door
-    ctx.moveTo(lhX - doorW / 2, groundY);
-    ctx.lineTo(lhX - doorW / 2, doorY + doorW / 4);
-    ctx.quadraticCurveTo(lhX - doorW / 2, doorY, lhX, doorY);
-    ctx.quadraticCurveTo(lhX + doorW / 2, doorY, lhX + doorW / 2, doorY + doorW / 4);
-    ctx.lineTo(lhX + doorW / 2, groundY);
+    ctx.moveTo(lhX - doorW * .58, groundY);
+    ctx.lineTo(lhX - doorW * .58, doorY + archR);
+    ctx.quadraticCurveTo(lhX - doorW * .58, doorY - archR * .2, lhX, doorY - archR * .2);
+    ctx.quadraticCurveTo(lhX + doorW * .58, doorY - archR * .2, lhX + doorW * .58, doorY + archR);
+    ctx.lineTo(lhX + doorW * .58, groundY);
     ctx.closePath();
-    ctx.fillStyle = '#030609';
+    ctx.fillStyle = '#1A2535';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(229,210,160,.12)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
 
-    // Door keyhole glow
-    const dg = ctx.createRadialGradient(lhX, doorY + doorH * .4, 0, lhX, doorY + doorH * .4, doorW);
-    dg.addColorStop(0,   'rgba(229,210,140,.20)');
-    dg.addColorStop(1,   'rgba(229,210,140,0)');
+    // ── The door itself — slightly ajar (pivots right, left edge swings out)
+    const ajarAngle = .18; // radians
+    const doorXLeft  = lhX - doorW * .5;
+    const doorXRight = lhX;
+    // Left door panel (ajar — left edge swings toward viewer = drawn wider bottom)
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(lhX, doorY + doorH * .4, doorW, 0, Math.PI * 2);
-    ctx.fillStyle = dg;
+    // Simple perspective: left panel ajar
+    const ajarOffset = doorW * .22; // how much the left edge juts out
+    ctx.moveTo(lhX - doorW * .5 + ajarOffset, groundY);
+    ctx.lineTo(lhX - doorW * .5 - ajarOffset * .15, doorY + archR * .4);
+    ctx.quadraticCurveTo(lhX - doorW * .2, doorY - archR * .08, lhX, doorY + archR * .15);
+    ctx.lineTo(lhX, groundY);
+    ctx.closePath();
+
+    const doorGrad = ctx.createLinearGradient(lhX - doorW * .5, 0, lhX, 0);
+    doorGrad.addColorStop(0,   '#0a1118');
+    doorGrad.addColorStop(.6,  '#12202e');
+    doorGrad.addColorStop(1,   '#1a2d3f');
+    ctx.fillStyle = doorGrad;
     ctx.fill();
-  }
 
-  // ── Ocean (closer / darker)
-  function drawOcean() {
-    const hy = H * .68;
-    const og = ctx.createLinearGradient(0, hy, 0, H);
-    og.addColorStop(0,   '#0D1824');
-    og.addColorStop(.5,  '#0a1420');
-    og.addColorStop(1,   '#080D14');
-    ctx.fillStyle = og;
-    ctx.fillRect(0, hy, W, H - hy);
-
+    // Door planks (horizontal lines)
     for (let i = 0; i < 7; i++) {
-      const wy = hy + (H - hy) * (i / 8);
-      const freq = .004 + i * .001;
-      const amp = H * (.005 + i * .002);
+      const py = doorY + archR * .5 + (doorH - archR * .5) * (i / 7);
       ctx.beginPath();
-      ctx.moveTo(0, wy);
-      for (let x = 0; x <= W; x += 4) {
-        const y = wy
-          + Math.sin(x * freq + t * .0005 + i * 1.2) * amp
-          + Math.sin(x * freq * 1.8 + t * .0003 + i) * amp * .3;
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W, H);
-      ctx.lineTo(0, H);
-      ctx.closePath();
-      const wg = ctx.createLinearGradient(0, wy - amp, 0, wy + amp * 2);
-      wg.addColorStop(0,   `rgba(155,200,232,${.08 - i * .007})`);
-      wg.addColorStop(1,   `rgba(16,28,43,${.1 + i * .04})`);
-      ctx.fillStyle = wg;
+      ctx.moveTo(lhX - doorW * .48 + ajarOffset * (1 - i/7) * .3, py);
+      ctx.lineTo(lhX - .5, py);
+      ctx.strokeStyle = 'rgba(5,10,18,.6)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Door handle
+    ctx.beginPath();
+    ctx.arc(lhX - doorW * .15, doorY + doorH * .55, 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(140,120,80,.6)';
+    ctx.fill();
+    ctx.restore();
+
+    // ── Right panel (closed, receding into dark)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(lhX, groundY);
+    ctx.lineTo(lhX, doorY + archR * .15);
+    ctx.quadraticCurveTo(lhX + doorW * .3, doorY - archR * .1, lhX + doorW * .5, doorY + archR * .4);
+    ctx.lineTo(lhX + doorW * .5, groundY);
+    ctx.closePath();
+    ctx.fillStyle = '#080f18';
+    ctx.fill();
+    // Planks
+    for (let i = 0; i < 7; i++) {
+      const py = doorY + archR * .5 + (doorH - archR * .5) * (i / 7);
+      ctx.beginPath();
+      ctx.moveTo(lhX + 1, py);
+      ctx.lineTo(lhX + doorW * .48, py);
+      ctx.strokeStyle = 'rgba(5,10,18,.5)';
+      ctx.lineWidth = .8;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // ── Warm amber glow from the gap (ajar line)
+    const glowX = lhX - doorW * .02;
+    for (let g = 0; g < 3; g++) {
+      const glow = ctx.createRadialGradient(glowX, doorY + doorH * .5, 0, glowX, doorY + doorH * .6, doorW * (1.4 - g * .3));
+      const pulse = .22 + .08 * Math.sin(t * .007 + g);
+      glow.addColorStop(0,   `rgba(255,210,120,${pulse - g * .05})`);
+      glow.addColorStop(.3,  `rgba(240,180,80,${(pulse - g*.05) * .4})`);
+      glow.addColorStop(1,   'rgba(240,160,60,0)');
+      ctx.beginPath();
+      ctx.ellipse(glowX, doorY + doorH * .6, doorW * (1.4 - g * .3), doorH * .9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
       ctx.fill();
     }
 
-    // Lighthouse reflection strip
-    const rx = W * .5;
-    const rLen = H * .28;
-    const rg = ctx.createLinearGradient(rx, hy, rx, hy + rLen);
-    rg.addColorStop(0,   'rgba(155,200,232,.12)');
-    rg.addColorStop(.5,  'rgba(155,200,232,.05)');
-    rg.addColorStop(1,   'rgba(155,200,232,0)');
-    for (let j = 0; j < 8; j++) {
-      const jy = hy + rLen * (j / 8) + Math.sin(t * .0012 + j) * H * .01;
-      const jw = (8 - j) * 10 + Math.sin(t * .0008 + j * 2) * 15;
-      ctx.beginPath();
-      ctx.rect(rx - jw, jy, jw * 2, 2.5);
-      ctx.fillStyle = `rgba(155,200,232,${.07 - j * .007})`;
-      ctx.fill();
-    }
+    // Gap line (the opening crack)
+    ctx.beginPath();
+    ctx.moveTo(lhX - 1, doorY + archR * .2);
+    ctx.lineTo(lhX - 1, groundY);
+    const crackG = ctx.createLinearGradient(0, doorY + archR, 0, groundY);
+    crackG.addColorStop(0,   'rgba(255,210,120,.55)');
+    crackG.addColorStop(.5,  'rgba(240,190,100,.35)');
+    crackG.addColorStop(1,   'rgba(255,210,120,.15)');
+    ctx.strokeStyle = crackG;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
 
-  // ── Rocks (closer, more detailed)
-  function drawRocks() {
-    const hy = H * .68;
+  // ══════════════════════════════════════════════════
+  // STONE PATH — leads from bottom-centre toward door
+  // ══════════════════════════════════════════════════
+  function drawPath() {
+    const lhX    = W * .50;
+    const groundY = H * .62;
+
+    // Path trapezoid — wide at bottom, narrow at door
+    const pathWideHalf = W * .18;
+    const pathNarrowHalf = W * .05;
+
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, H);
-    const pts = [
-      [0, hy+H*.06], [.03, hy+H*.02], [.07, hy-H*.025],
-      [.11, hy+H*.01], [.15, hy-H*.03], [.2, hy],
-      [.24, hy-H*.015], [.28, hy+H*.02], [.32, hy-H*.01],
-      [.36, hy+H*.03], [.4, hy-H*.005], [.44, hy+H*.015],
-      [.46, hy - H*.02], // foreground rock
-      [.5, hy - H*.05],  // near lighthouse base
-      [.54, hy - H*.02],
-      [.56, hy+H*.015], [.6, hy-H*.005], [.64, hy+H*.03],
-      [.68, hy-H*.01], [.72, hy+H*.02], [.76, hy-H*.015],
-      [.80, hy], [.85, hy-H*.03], [.89, hy+H*.01],
-      [.93, hy-H*.025], [.97, hy+H*.02], [1.0, hy+H*.06],
-    ];
-    pts.forEach(([rx, ry]) => ctx.lineTo(rx * W, ry));
-    ctx.lineTo(W, H);
+    ctx.moveTo(lhX - pathWideHalf, H);
+    ctx.lineTo(lhX - pathNarrowHalf, groundY + H * .01);
+    ctx.lineTo(lhX + pathNarrowHalf, groundY + H * .01);
+    ctx.lineTo(lhX + pathWideHalf, H);
     ctx.closePath();
 
-    const rg = ctx.createLinearGradient(0, hy - H*.05, 0, hy + H*.06);
-    rg.addColorStop(0,   '#1D2B3A');
-    rg.addColorStop(.4,  '#152030');
-    rg.addColorStop(1,   '#0D1824');
-    ctx.fillStyle = rg;
+    const pg = ctx.createLinearGradient(0, groundY, 0, H);
+    pg.addColorStop(0,   '#1A2535');
+    pg.addColorStop(.3,  '#161f2c');
+    pg.addColorStop(1,   '#101824');
+    ctx.fillStyle = pg;
     ctx.fill();
 
-    // Wet shine patches
-    for (let i = 0; i < 12; i++) {
-      const rx = (.04 + i * .085) * W;
-      const ry = hy + (i % 2 === 0 ? -H*.018 : H*.008);
-      const rw = W * .025;
+    // Stone paving lines (perspective-converging)
+    const rows = 12;
+    for (let i = 0; i <= rows; i++) {
+      const frac = i / rows;
+      const y = groundY + H * .01 + (H - groundY) * (1 - frac) * frac * 2.5;
+      if (y > H) break;
+      const hw = pathNarrowHalf + (pathWideHalf - pathNarrowHalf) * (1 - frac);
+      ctx.beginPath();
+      ctx.moveTo(lhX - hw, y);
+      ctx.lineTo(lhX + hw, y);
+      ctx.strokeStyle = `rgba(5,10,18,${.4 + frac * .3})`;
+      ctx.lineWidth = frac < .5 ? .7 : 1.2;
+      ctx.stroke();
+    }
+
+    // Central dividing line (worn away centre)
+    ctx.beginPath();
+    ctx.moveTo(lhX, groundY + H * .015);
+    ctx.lineTo(lhX, H);
+    ctx.strokeStyle = 'rgba(5,10,18,.2)';
+    ctx.lineWidth = .5;
+    ctx.setLineDash([6, 14]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+  }
+
+  // ══════════════════════════════════════════════════
+  // FOREGROUND ROCKS — massive, rough, wet
+  // ══════════════════════════════════════════════════
+  function drawRocks() {
+    const hy    = H * .62;
+    const lhX   = W * .5;
+
+    // Main rock mass — left side (viewer's left, large boulder)
+    _rockMass([
+      [0,   H],
+      [0,   hy + H*.04],
+      [.08, hy - H*.01],
+      [.14, hy + H*.02],
+      [.19, hy - H*.04],
+      [.25, hy - H*.02],
+      [.29, hy + H*.03],
+      [.33, hy - H*.015],
+      [.37, hy + H*.02],
+      [.42, hy - H*.005],
+      [.44, hy + H*.04],
+      [.47, hy - H*.025],  // near path edge
+    ], hy);
+
+    // Main rock mass — right side
+    _rockMass([
+      [.53, hy - H*.025],  // near path edge
+      [.56, hy + H*.04],
+      [.58, hy - H*.005],
+      [.63, hy + H*.02],
+      [.67, hy - H*.015],
+      [.71, hy + H*.03],
+      [.75, hy - H*.02],
+      [.81, hy - H*.04],
+      [.86, hy + H*.02],
+      [.92, hy - H*.01],
+      [.97, hy + H*.04],
+      [1.0, H],
+    ], hy);
+
+    // Wet sheen on rocks
+    for (let i = 0; i < 20; i++) {
+      const rx = (.02 + i * .048) * W;
+      const ry = hy + (i % 3 === 0 ? -H*.028 : H*.01);
+      if (rx > W * .44 && rx < W * .56) continue; // skip path
+      const rw = W * .028 + Math.sin(i) * W * .01;
       const sg = ctx.createRadialGradient(rx, ry, 0, rx, ry, rw);
-      sg.addColorStop(0,   'rgba(155,200,232,.14)');
+      const shimmer = .08 + .06 * Math.abs(Math.sin(t * .003 + i));
+      sg.addColorStop(0,   `rgba(155,200,232,${shimmer})`);
       sg.addColorStop(1,   'rgba(155,200,232,0)');
       ctx.beginPath();
       ctx.ellipse(rx, ry, rw, H * .004, 0, 0, Math.PI * 2);
@@ -343,86 +465,172 @@
     }
   }
 
-  // ── Dense fog
-  const fogBanks = Array.from({ length: 8 }, (_, i) => ({
+  function _rockMass(pts, hy) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] * W, H);
+    pts.forEach(([rx, ry]) => ctx.lineTo(rx * W, ry));
+    ctx.lineTo(pts[pts.length - 1][0] * W, H);
+    ctx.closePath();
+    const rg = ctx.createLinearGradient(0, hy - H * .05, 0, hy + H * .07);
+    rg.addColorStop(0,   '#1e2d3e');
+    rg.addColorStop(.4,  '#162030');
+    rg.addColorStop(1,   '#0d1824');
+    ctx.fillStyle = rg;
+    ctx.fill();
+  }
+
+  // ══════════════════════════════════════════════════
+  // OCEAN / SURF — waves crashing, foam at rock base
+  // ══════════════════════════════════════════════════
+  function drawOcean() {
+    const hy = H * .62;
+
+    // Ocean body (behind rocks — just a sliver at horizon)
+    const og = ctx.createLinearGradient(0, hy - H*.04, 0, hy + H*.02);
+    og.addColorStop(0,   '#0d1824');
+    og.addColorStop(.5,  '#0a1420');
+    og.addColorStop(1,   '#080d14');
+    ctx.fillStyle = og;
+    ctx.fillRect(0, hy - H*.04, W, H * .06);
+
+    // Wave at horizon
+    ctx.beginPath();
+    ctx.moveTo(0, hy);
+    for (let x = 0; x <= W; x += 4) {
+      const y = hy
+        + Math.sin(x * .006 + t * .0007) * H * .008
+        + Math.sin(x * .011 + t * .0005) * H * .004;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, hy - H * .04);
+    ctx.lineTo(0, hy - H * .04);
+    ctx.closePath();
+    ctx.fillStyle = '#0a1420';
+    ctx.fill();
+
+    // Surf / foam — animated along rock line
+    for (let i = 0; i < 12; i++) {
+      const fx = (.03 + i * .085) * W;
+      if (fx > W * .43 && fx < W * .57) continue; // skip path
+      const fy = H * .62 + (i % 2 === 0 ? -H * .02 : H * .005);
+      const fPhase = t * .0015 + i * 0.8;
+      const fAmt = Math.max(0, Math.sin(fPhase));
+      if (fAmt < .15) continue;
+
+      const fw = W * (.035 + Math.sin(i * 1.4) * .012) * fAmt;
+      const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, fw);
+      fg.addColorStop(0,   `rgba(184,210,232,${fAmt * .35})`);
+      fg.addColorStop(.4,  `rgba(155,190,215,${fAmt * .15})`);
+      fg.addColorStop(1,   'rgba(155,200,232,0)');
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, fw, H * .007, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fg;
+      ctx.fill();
+    }
+  }
+
+  // ══════════════════════════════════════════════════
+  // FOG BANKS — between viewer and lighthouse
+  // ══════════════════════════════════════════════════
+  const fogBanks = Array.from({ length: 10 }, (_, i) => ({
     x:     Math.random(),
-    y:     .4 + Math.random() * .4,
-    w:     .4 + Math.random() * .6,
-    h:     .08 + Math.random() * .1,
-    speed: (.00006 + Math.random() * .00008) * (i % 2 ? 1 : -1),
-    alpha: .07 + Math.random() * .09,
+    y:     .30 + Math.random() * .45,
+    w:     .35 + Math.random() * .55,
+    h:     .07 + Math.random() * .10,
+    spd:   (.00005 + Math.random() * .00009) * (i % 2 ? 1 : -1),
+    alpha: .06 + Math.random() * .10,
+    drift: Math.random() * Math.PI * 2,
   }));
 
   function drawFog() {
-    fogBanks.forEach(f => {
-      f.x += f.speed;
-      if (f.x > 1.5)  f.x = -.5;
-      if (f.x < -.5) f.x = 1.5;
-      const fg = ctx.createRadialGradient(f.x*W, f.y*H, 0, f.x*W, f.y*H, f.w*W);
+    fogBanks.forEach((f, i) => {
+      f.x += f.spd;
+      if (f.x > 1.6)  f.x = -.6;
+      if (f.x < -.6) f.x = 1.6;
+      const dy = Math.sin(t * .0003 + f.drift) * H * .015;
+      const fg = ctx.createRadialGradient(f.x*W, f.y*H+dy, 0, f.x*W, f.y*H+dy, f.w*W);
       fg.addColorStop(0,   `rgba(184,193,200,${f.alpha})`);
-      fg.addColorStop(.5,  `rgba(184,193,200,${f.alpha*.4})`);
+      fg.addColorStop(.55, `rgba(184,193,200,${f.alpha * .4})`);
       fg.addColorStop(1,   'rgba(184,193,200,0)');
       ctx.beginPath();
-      ctx.ellipse(f.x*W, f.y*H, f.w*W, f.h*H, 0, 0, Math.PI*2);
+      ctx.ellipse(f.x*W, f.y*H+dy, f.w*W, f.h*H, 0, 0, Math.PI*2);
       ctx.fillStyle = fg;
       ctx.fill();
     });
   }
 
-  function drawHaze() {
-    const hy = H * .68;
-    const hg = ctx.createLinearGradient(0, hy - H*.1, 0, hy + H*.05);
-    hg.addColorStop(0,   'rgba(184,193,200,0)');
-    hg.addColorStop(.4,  'rgba(105,119,131,.15)');
-    hg.addColorStop(.8,  'rgba(16,28,43,.5)');
-    hg.addColorStop(1,   'rgba(16,28,43,0)');
-    ctx.fillStyle = hg;
-    ctx.fillRect(0, hy - H*.1, W, H * .15);
-  }
-
-  // Rain streaks (subtle)
-  const rainDrops = Array.from({ length: 60 }, () => ({
+  // ══════════════════════════════════════════════════
+  // RAIN STREAKS
+  // ══════════════════════════════════════════════════
+  const rain = Array.from({ length: 90 }, () => ({
     x: Math.random(),
     y: Math.random(),
-    len: .015 + Math.random() * .02,
-    speed: .002 + Math.random() * .002,
-    alpha: .04 + Math.random() * .06,
+    len: .012 + Math.random() * .018,
+    spd: .0018 + Math.random() * .0022,
+    alpha: .03 + Math.random() * .05,
+    drift: .0002 + Math.random() * .0003,
   }));
 
   function drawRain() {
-    rainDrops.forEach(r => {
-      r.y += r.speed;
+    rain.forEach(r => {
+      r.y += r.spd;
+      r.x += r.drift;
       if (r.y > 1) { r.y = 0; r.x = Math.random(); }
       ctx.beginPath();
       ctx.moveTo(r.x * W, r.y * H);
-      ctx.lineTo(r.x * W + W*.003, r.y * H + r.len * H);
+      ctx.lineTo(r.x * W + W * .002, r.y * H + r.len * H);
       ctx.strokeStyle = `rgba(155,200,232,${r.alpha})`;
       ctx.lineWidth = .5;
       ctx.stroke();
     });
   }
 
-  // ── Render
+  // ══════════════════════════════════════════════════
+  // HORIZON HAZE
+  // ══════════════════════════════════════════════════
+  function drawHaze() {
+    const hy = H * .62;
+    const hg = ctx.createLinearGradient(0, hy - H*.1, 0, hy + H*.04);
+    hg.addColorStop(0,   'rgba(184,193,200,0)');
+    hg.addColorStop(.35, 'rgba(105,119,131,.14)');
+    hg.addColorStop(.75, 'rgba(16,28,43,.55)');
+    hg.addColorStop(1,   'rgba(16,28,43,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, hy - H*.1, W, H * .14);
+  }
+
+  // ══════════════════════════════════════════════════
+  // RENDER LOOP
+  // ══════════════════════════════════════════════════
   function render() {
+    if (_stopped) return;
     t++;
     ctx.clearRect(0, 0, W, H);
+
     drawSky();
-    drawStormClouds();
-    drawBeam();
-    drawOcean();
+    drawClouds();
+    drawOcean();     // behind rocks
+    drawPath();      // stone path (before rocks so rocks overlap edges)
     drawRocks();
-    drawLighthouse();
-    drawFog();
-    drawHaze();
+    drawLighthouse();// tower over everything (draws beam internally first)
+    drawFog();       // fog in front of lighthouse
     drawRain();
+    drawHaze();
+
     raf = requestAnimationFrame(render);
   }
 
   function init() {
+    _stopped = false;
     resize();
     render();
   }
 
+  function stop() {
+    _stopped = true;
+    if (raf) cancelAnimationFrame(raf);
+  }
+
   window.addEventListener('resize', resize);
-  window.ExteriorCanvas = { init, stop: () => cancelAnimationFrame(raf) };
+  window.ExteriorCanvas = { init, stop };
 })();
