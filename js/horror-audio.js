@@ -1,16 +1,17 @@
 /**
- * horror-audio.js — Complete Atmospheric First-Person Horror Audio Engine
+ * horror-audio.js — Atmospheric First-Person Psychological Horror Audio Engine
  *
- * Implements procedural audio for:
- *  - Heavy injured breathing & gasping
- *  - Coastal storm wind & turbulent ocean waves
- *  - Distant haunting ghost ship horns
- *  - Footsteps on wet rock and echoing wooden stairs (with limping cadence)
- *  - Creature encounter jump scare stinger & unearthly distortion
- *  - Heavy wooden door creaking & structural groans
- *  - Water drops echoing in darkness
- *  - Analog radio static & synthesized voice transmissions (Scenes 10)
- *  - Sub-bass void impact and silence
+ * Synthesizes layered procedural Web Audio:
+ *  - Dynamic gale storm wind with slow filter gusts
+ *  - Surf & ocean swell noise floor
+ *  - Tritone sub-bass horror drone
+ *  - Heavy / panicked injured breathing & gasps
+ *  - Wet basalt gravel & hollow interior timber limping footsteps
+ *  - Distant eerie foghorns
+ *  - Creature lunge impact stinger
+ *  - Creaking iron-bound oak doorway & echoing water drips
+ *  - Analog radio static, carrier lock tone, squelch bursts & speech synthesis
+ *  - Mechanical brass clockwork rotation tick & void power-collapse sweep
  */
 
 class HorrorAudioEngine {
@@ -19,19 +20,16 @@ class HorrorAudioEngine {
     this.isMuted = true;
     this.initialized = false;
 
-    // Master bus
     this.masterGain = null;
-
-    // Continuous layers
     this.windGain = null;
     this.oceanGain = null;
     this.droneGain = null;
     this.breathingGain = null;
     this.radioGain = null;
 
-    // State
     this.breathingTimer = null;
-    this.currentCadence = 'normal'; // 'heavy', 'injured_run', 'whisper'
+    this.currentCadence = 'normal'; // 'normal' | 'injured_run' | 'calm'
+    this.inVoid = false;
   }
 
   init() {
@@ -49,7 +47,7 @@ class HorrorAudioEngine {
       this.setupOcean();
       this.setupDrone();
       this.setupBreathing();
-      this.setupRadio();
+      this.setupRadioBed();
 
       this.initialized = true;
     } catch (e) {
@@ -59,7 +57,7 @@ class HorrorAudioEngine {
 
   setupWind() {
     if (!this.ctx) return;
-    const bufferSize = 3 * this.ctx.sampleRate;
+    const bufferSize = 4 * this.ctx.sampleRate;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
@@ -70,20 +68,19 @@ class HorrorAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(320, this.ctx.currentTime);
-    filter.Q.setValueAtTime(2.5, this.ctx.currentTime);
+    filter.frequency.setValueAtTime(290, this.ctx.currentTime);
+    filter.Q.setValueAtTime(2.8, this.ctx.currentTime);
 
-    // LFO wind sweep
     const lfo = this.ctx.createOscillator();
-    lfo.frequency.setValueAtTime(0.1, this.ctx.currentTime);
+    lfo.frequency.setValueAtTime(0.085, this.ctx.currentTime);
     const lfoGain = this.ctx.createGain();
-    lfoGain.gain.setValueAtTime(180, this.ctx.currentTime);
+    lfoGain.gain.setValueAtTime(195, this.ctx.currentTime);
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
     lfo.start();
 
     this.windGain = this.ctx.createGain();
-    this.windGain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+    this.windGain.gain.setValueAtTime(0.28, this.ctx.currentTime);
 
     noise.connect(filter);
     filter.connect(this.windGain);
@@ -93,7 +90,7 @@ class HorrorAudioEngine {
 
   setupOcean() {
     if (!this.ctx) return;
-    const bufferSize = 3 * this.ctx.sampleRate;
+    const bufferSize = 4 * this.ctx.sampleRate;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     let b0 = 0, b1 = 0, b2 = 0;
@@ -111,16 +108,16 @@ class HorrorAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(220, this.ctx.currentTime);
+    filter.frequency.setValueAtTime(230, this.ctx.currentTime);
 
     const swellLfo = this.ctx.createOscillator();
-    swellLfo.frequency.setValueAtTime(0.14, this.ctx.currentTime);
+    swellLfo.frequency.setValueAtTime(0.13, this.ctx.currentTime);
     const swellGain = this.ctx.createGain();
-    swellGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+    swellGain.gain.setValueAtTime(0.22, this.ctx.currentTime);
     swellLfo.connect(swellGain);
 
     this.oceanGain = this.ctx.createGain();
-    this.oceanGain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+    this.oceanGain.gain.setValueAtTime(0.32, this.ctx.currentTime);
     swellGain.connect(this.oceanGain.gain);
     swellLfo.start();
 
@@ -133,19 +130,19 @@ class HorrorAudioEngine {
   setupDrone() {
     if (!this.ctx) return;
     this.droneGain = this.ctx.createGain();
-    this.droneGain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+    this.droneGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(120, this.ctx.currentTime);
+    filter.frequency.setValueAtTime(115, this.ctx.currentTime);
 
     const osc1 = this.ctx.createOscillator();
     osc1.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(45, this.ctx.currentTime);
+    osc1.frequency.setValueAtTime(44, this.ctx.currentTime);
 
     const osc2 = this.ctx.createOscillator();
     osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(48.5, this.ctx.currentTime); // Dissonant tritone beating
+    osc2.frequency.setValueAtTime(47.2, this.ctx.currentTime);
 
     const sub = this.ctx.createOscillator();
     sub.type = 'sine';
@@ -165,19 +162,14 @@ class HorrorAudioEngine {
   setupBreathing() {
     if (!this.ctx) return;
     this.breathingGain = this.ctx.createGain();
-    this.breathingGain.gain.setValueAtTime(0.28, this.ctx.currentTime);
+    this.breathingGain.gain.setValueAtTime(0.24, this.ctx.currentTime);
     this.breathingGain.connect(this.masterGain);
 
-    this.scheduleBreaths();
-  }
-
-  scheduleBreaths() {
-    if (!this.ctx) return;
     const cycle = () => {
-      if (this.ctx && !this.isMuted) {
+      if (this.ctx && !this.isMuted && !this.inVoid) {
         this.playSingleBreath(this.currentCadence);
       }
-      const interval = this.currentCadence === 'injured_run' ? 1400 : 3200;
+      const interval = this.currentCadence === 'injured_run' ? 1150 : 2850;
       this.breathingTimer = setTimeout(cycle, interval);
     };
     cycle();
@@ -186,8 +178,8 @@ class HorrorAudioEngine {
   playSingleBreath(intensity) {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;
-    const isExhale = Math.random() > 0.45;
-    const duration = intensity === 'injured_run' ? 0.75 : 1.35;
+    const isExhale = Math.random() > 0.4;
+    const duration = intensity === 'injured_run' ? 0.62 : 1.15;
 
     const buffer = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -200,13 +192,13 @@ class HorrorAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(isExhale ? 420 : 680, now);
-    filter.Q.setValueAtTime(2.0, now);
+    filter.frequency.setValueAtTime(isExhale ? 410 : 650, now);
+    filter.Q.setValueAtTime(2.2, now);
 
     const gain = this.ctx.createGain();
-    const peak = intensity === 'injured_run' ? 0.35 : 0.18;
+    const peak = intensity === 'injured_run' ? 0.34 : 0.14;
     gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(peak, now + duration * 0.4);
+    gain.gain.linearRampToValueAtTime(peak, now + duration * 0.35);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     src.connect(filter);
@@ -215,7 +207,7 @@ class HorrorAudioEngine {
     src.start(now);
   }
 
-  setupRadio() {
+  setupRadioBed() {
     if (!this.ctx) return;
     const bufferSize = this.ctx.sampleRate;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -228,8 +220,8 @@ class HorrorAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1850, this.ctx.currentTime);
-    filter.Q.setValueAtTime(7.0, this.ctx.currentTime);
+    filter.frequency.setValueAtTime(1750, this.ctx.currentTime);
+    filter.Q.setValueAtTime(5.5, this.ctx.currentTime);
 
     this.radioGain = this.ctx.createGain();
     this.radioGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
@@ -240,7 +232,32 @@ class HorrorAudioEngine {
     src.start();
   }
 
-  // ── SOUND FX TRIGGERS ─────────────────────────────────────
+  // ── SCENE & ACTION CUES ──────────────────────────────────
+
+  setEnvironmentMix(mode) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.inVoid = mode === 'void';
+    if (mode === 'interior') {
+      this.windGain?.gain.setTargetAtTime(0.08, now, 0.8);
+      this.oceanGain?.gain.setTargetAtTime(0.10, now, 0.8);
+      this.radioGain?.gain.setTargetAtTime(0.0, now, 0.4);
+    } else if (mode === 'signal') {
+      this.windGain?.gain.setTargetAtTime(0.05, now, 0.5);
+      this.oceanGain?.gain.setTargetAtTime(0.06, now, 0.5);
+      this.radioGain?.gain.setTargetAtTime(0.11, now, 0.4);
+    } else if (mode === 'void') {
+      this.windGain?.gain.setTargetAtTime(0.0, now, 1.2);
+      this.oceanGain?.gain.setTargetAtTime(0.0, now, 1.2);
+      this.radioGain?.gain.setTargetAtTime(0.0, now, 0.6);
+      this.droneGain?.gain.setTargetAtTime(0.06, now, 1.5);
+    } else {
+      this.windGain?.gain.setTargetAtTime(0.28, now, 0.8);
+      this.oceanGain?.gain.setTargetAtTime(0.32, now, 0.8);
+      this.radioGain?.gain.setTargetAtTime(0.0, now, 0.4);
+      this.droneGain?.gain.setTargetAtTime(0.18, now, 0.8);
+    }
+  }
 
   playGhostShipHorn() {
     if (!this.ctx || this.isMuted) return;
@@ -251,19 +268,19 @@ class HorrorAudioEngine {
     const filter = this.ctx.createBiquadFilter();
 
     osc1.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(78, now);
-    osc1.frequency.exponentialRampToValueAtTime(72, now + 4.5);
+    osc1.frequency.setValueAtTime(76, now);
+    osc1.frequency.exponentialRampToValueAtTime(68, now + 4.8);
 
     osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(117, now); // Perfect fifth drone
-    osc2.frequency.exponentialRampToValueAtTime(108, now + 4.5);
+    osc2.frequency.setValueAtTime(114, now);
+    osc2.frequency.exponentialRampToValueAtTime(102, now + 4.8);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.setValueAtTime(240, now);
 
     gain.gain.setValueAtTime(0.0, now);
-    gain.gain.linearRampToValueAtTime(0.28, now + 0.8);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 5.0);
+    gain.gain.linearRampToValueAtTime(0.26, now + 0.9);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 5.2);
 
     osc1.connect(filter);
     osc2.connect(filter);
@@ -272,33 +289,58 @@ class HorrorAudioEngine {
 
     osc1.start(now);
     osc2.start(now);
-    osc1.stop(now + 5.0);
-    osc2.stop(now + 5.0);
+    osc1.stop(now + 5.2);
+    osc2.stop(now + 5.2);
+  }
+
+  playThunderCrack() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const dur = 2.6;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const env = Math.exp(-i / (this.ctx.sampleRate * 0.65));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420, now);
+    lp.frequency.exponentialRampToValueAtTime(65, now + dur);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.45, now);
+
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
   }
 
   playCreatureJumpScare() {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;
 
-    // High frequency harsh screamer
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(950, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 1.2);
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 1.3);
 
-    oscGain.gain.setValueAtTime(0.7, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+    oscGain.gain.setValueAtTime(0.62, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
 
-    // Deep sub drop shockwave
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(120, now);
-    sub.frequency.exponentialRampToValueAtTime(25, now + 1.5);
+    sub.frequency.setValueAtTime(110, now);
+    sub.frequency.exponentialRampToValueAtTime(24, now + 1.6);
 
-    subGain.gain.setValueAtTime(0.9, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+    subGain.gain.setValueAtTime(0.88, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
 
     osc.connect(oscGain);
     oscGain.connect(this.masterGain);
@@ -307,18 +349,18 @@ class HorrorAudioEngine {
 
     osc.start(now);
     sub.start(now);
-    osc.stop(now + 1.2);
-    sub.stop(now + 1.5);
+    osc.stop(now + 1.3);
+    sub.stop(now + 1.6);
   }
 
   playInjuredFootstep(surface = 'gravel') {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;
-    const duration = 0.22;
+    const duration = 0.2;
     const buffer = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.04));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.035));
     }
 
     const src = this.ctx.createBufferSource();
@@ -326,10 +368,10 @@ class HorrorAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = surface === 'wood' ? 'bandpass' : 'lowpass';
-    filter.frequency.setValueAtTime(surface === 'wood' ? 450 : 280, now);
+    filter.frequency.setValueAtTime(surface === 'wood' ? 380 : 250, now);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.setValueAtTime(surface === 'wood' ? 0.28 : 0.22, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     src.connect(filter);
@@ -346,24 +388,24 @@ class HorrorAudioEngine {
     const filter = this.ctx.createBiquadFilter();
 
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(62, now);
-    osc.frequency.exponentialRampToValueAtTime(115, now + 1.4);
-    osc.frequency.exponentialRampToValueAtTime(50, now + 2.8);
+    osc.frequency.setValueAtTime(58, now);
+    osc.frequency.exponentialRampToValueAtTime(118, now + 1.5);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 3.0);
 
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(240, now);
-    filter.Q.setValueAtTime(8.0, now);
+    filter.frequency.setValueAtTime(220, now);
+    filter.Q.setValueAtTime(8.5, now);
 
     gain.gain.setValueAtTime(0.0, now);
-    gain.gain.linearRampToValueAtTime(0.25, now + 0.3);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 3.0);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 3.1);
 
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
 
     osc.start(now);
-    osc.stop(now + 3.0);
+    osc.stop(now + 3.1);
   }
 
   playWaterDrip() {
@@ -373,28 +415,46 @@ class HorrorAudioEngine {
     const gain = this.ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(1150, now);
-    osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
+    osc.frequency.setValueAtTime(1220, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.11);
 
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.25);
+    osc.stop(now + 0.28);
   }
 
-  playRadioVoiceTransmission(text) {
+  playRadioVoiceTransmission(text, isWhisper = false) {
     if (!this.ctx || this.isMuted) return;
-    // Synthesize eerie distorted robotic/radio broadcast
+    const now = this.ctx.currentTime;
+
+    // Radio squelch click + shortwave carrier beep before speech
+    const squelchBuf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.14), this.ctx.sampleRate);
+    const sData = squelchBuf.getChannelData(0);
+    for (let i = 0; i < sData.length; i++) sData[i] = (Math.random() * 2 - 1) * 0.6;
+    const sSrc = this.ctx.createBufferSource();
+    sSrc.buffer = squelchBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2200, now);
+    const sGain = this.ctx.createGain();
+    sGain.gain.setValueAtTime(0.28, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    sSrc.connect(bp);
+    bp.connect(sGain);
+    sGain.connect(this.masterGain);
+    sSrc.start(now);
+
     try {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
-        utter.pitch = 0.55;
-        utter.rate = 0.8;
-        utter.volume = 0.9;
+        utter.pitch = isWhisper ? 0.35 : 0.62;
+        utter.rate = isWhisper ? 0.68 : 0.84;
+        utter.volume = isWhisper ? 0.6 : 0.9;
         window.speechSynthesis.speak(utter);
       }
     } catch (_) {}
@@ -404,19 +464,23 @@ class HorrorAudioEngine {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;
 
+    try {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch (_) {}
+
     const sub = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(95, now);
-    sub.frequency.exponentialRampToValueAtTime(20, now + 3.5);
+    sub.frequency.setValueAtTime(105, now);
+    sub.frequency.exponentialRampToValueAtTime(19, now + 3.8);
 
     gain.gain.setValueAtTime(0.85, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 4.0);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 4.2);
 
     sub.connect(gain);
     gain.connect(this.masterGain);
     sub.start(now);
-    sub.stop(now + 4.0);
+    sub.stop(now + 4.2);
   }
 
   setCadence(cadence) {
@@ -428,9 +492,15 @@ class HorrorAudioEngine {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
 
     this.isMuted = !this.isMuted;
+    if (this.isMuted) {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+
     const target = this.isMuted ? 0 : 0.85;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.3);
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
     return !this.isMuted;
   }

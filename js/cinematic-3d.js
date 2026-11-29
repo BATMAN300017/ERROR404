@@ -1,25 +1,140 @@
 /**
- * cinematic-3d.js — Photorealistic First-Person 3D Psychological Horror Cinematic
+ * cinematic-3d.js — First-Person 3D Psychological Horror Cinematic Experience
  *
- * Implements a high-quality browser-based 3D horror film experience using Three.js:
- *  - 100% automated spectator cinematic. No WASD, mouse, keyboard, or gameplay.
- *  - Scene 01: The Eyes Open (Eyelid blink, stormy sky, moon, animated hands, standing up)
- *  - Scene 02: The Endless Ocean (Gerstner waves, normal map ripples, moonlight reflection, 4 ghost galleons)
- *  - Scene 03: The First Inscription (Boulder on shore: "YOU SHOULD NOT HAVE COME HERE.")
- *  - Scene 04: The Red-Eyed Shadow (180° turn into fog, gaunt nightmare silhouette, glowing eyes, jump scare)
- *  - Scene 05: The Injured Run (Asymmetrical limping head-bob, labored breathing, looming lighthouse on cliff)
- *  - Scene 06: The Lighthouse Exterior ("IT KNOWS YOU ARE HERE.", antique wall lantern, door creak)
- *  - Scene 07: The Entrance Hall (Vaulted ceiling, water drips, "SOME THINGS SHOULD REMAIN LOST.")
- *  - Scene 08: The Staircase (Endless spiral climb, iron newel, "THE STAIRS WERE SHORTER BEFORE.")
- *  - Scene 09: The Windows (Arched stone embrasure, ghost ship outside, "THOSE SHIPS NEVER REACHED THE SHORE.")
- *  - Scene 10: The Signal Room (Oscilloscope sine trace, glowing vacuum tubes, 5 sequential transmissions + whisper)
- *  - Scene 11: The Lantern Room (Rotating Fresnel lens drum, sweeping beacon, CRT terminal diagnostics)
- *  - Scene 12: The Final Revelation (Lighthouse stops, ocean vanishes into void fragments, chromatic glitch)
+ * Strictly non-interactive, fully automated 12-scene WebGL film using Three.js,
+ * procedural PBR material synthesis, custom GLSL shaders, EffectComposer post-processing,
+ * and procedural Web Audio.
+ *
+ * Scenes:
+ *   01: Wake Up (Eyelids open, storm sky, reaching injured hands, push up from wet cove)
+ *   02: Endless Ocean (Gerstner waves, moonlight path, shoreline foam, 4 ghost galleons)
+ *   03: First Inscription (Wet basalt slab: "YOU SHOULD NOT HAVE COME HERE.")
+ *   04: Tall Shadow Creature (Turn into coastal fog, red-eyed silhouette, lunge & escape)
+ *   05: Injured Run (Limping gait & breathing up headland trail toward sweeping beacon)
+ *   06: Lighthouse Entrance (Lantern glow, "STILL HERE? / IT KNOWS YOU ARE HERE.", oak door opens)
+ *   07: Floor I — Entrance Hall (Stone ribs, water drips, 4:04 clock, "SOME THINGS SHOULD REMAIN LOST.")
+ *   08: Floor II — Spiral Staircase (Enclosed shaft, iron balusters, "THE STAIRS WERE SHORTER BEFORE.")
+ *   09: Floor III — The Windows (Arched embrasure, ghost ship below, "THOSE SHIPS NEVER REACHED THE SHORE.")
+ *   10: Floor IV — Signal Room (Oscilloscope, vacuum tubes, full 404.1-404.9 MHz broadcasts)
+ *   11: Floor V — Lantern Room (Rotating Fresnel prism assembly & progressive CRT diagnostics)
+ *   12: Final Revelation (Ocean & storm collapse into dark void, muted web fragments, "YOU WERE NEVER MEANT TO EXIST HERE.")
  */
 
 import * as THREE from '/js/vendor/three.module.js';
+import { EffectComposer } from '/js/vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '/js/vendor/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '/js/vendor/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '/js/vendor/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from '/js/vendor/addons/postprocessing/OutputPass.js';
 
-class PhotorealisticHorrorCinematic {
+import {
+  fbm2D,
+  ridgedFbm2D,
+  createBasaltRockTextures,
+  createLighthouseMasonryTextures,
+  createWeatheredWoodTextures,
+  createOceanRippleNormalMap,
+  createHandSkinAndGauzeTextures,
+  createSoftMistTexture,
+  createBloodInscriptionTexture
+} from '/js/pbr-textures.js';
+
+import {
+  createStormSkyMaterial,
+  enhanceOceanMaterial,
+  enhanceSailMaterial,
+  createVolumetricBeamMaterial,
+  CinematicHorrorShader
+} from '/js/shaders-horror.js';
+
+// Master world constants
+const LH_X = 64.0;
+const LH_Y = 22.0;
+const LH_Z = -18.0;
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Trail spline X/Z from castaway cove (2.4, 11.2) up the ridge to lighthouse entrance (64, -4.5)
+ */
+function sampleTrailXZ(p) {
+  const t = Math.max(0, Math.min(1, p));
+  const x = THREE.MathUtils.lerp(2.4, LH_X, t);
+  const arc = Math.sin(t * Math.PI) * 5.2;
+  const z = THREE.MathUtils.lerp(11.2, LH_Z + 13.5, t) + arc;
+  return { x, z };
+}
+
+/**
+ * Shortest distance from point (x, z) to the coastal approach path segment chain
+ */
+function distanceToTrail(x, z) {
+  let minD = 999;
+  const steps = 16;
+  for (let i = 0; i <= steps; i++) {
+    const pt = sampleTrailXZ(i / steps);
+    const d = Math.hypot(x - pt.x, z - pt.z);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+/**
+ * Continuous procedural heightfield for the entire island bedrock, landing cove, ridge trail, and headland plateau.
+ */
+export function getIslandElevation(x, z) {
+  // 1. Lighthouse headland mountain plateau centered at (LH_X, LH_Z)
+  const dLH = Math.hypot(x - LH_X, z - LH_Z);
+  const headland = (1.0 - smoothstep(14.5, 64.0, dLH)) * LH_Y;
+
+  // 2. Castaway landing cove around (0, 18) sloping cleanly beneath surf near z < 4
+  const coveDx = (x - 1.0) / 34.0;
+  const coveDz = (z - 19.0) / 18.0;
+  const dCove = Math.hypot(coveDx, coveDz);
+  const coveBase = (1.0 - smoothstep(0.35, 1.35, dCove)) * 2.6;
+
+  // 3. Connecting ridge spine along the trail from shore cove to lighthouse plateau
+  const dTrail = distanceToTrail(x, z);
+  const trailFrac = smoothstep(2.4, LH_X, x);
+  const ridgeEnvelope = 1.0 - smoothstep(4.5, 22.0, dTrail);
+  const trailTargetY = THREE.MathUtils.lerp(1.2, LH_Y, Math.pow(trailFrac, 1.15));
+  const ridgeHeight = ridgeEnvelope * trailTargetY;
+
+  let h = Math.max(headland, coveBase, ridgeHeight);
+
+  // Drop beneath ocean outside island footprint
+  const inWaterMask = smoothstep(0.2, 2.5, h);
+
+  // Add stratified granite cliff ridges where camera is NOT inside plateau or path centerline
+  const clearZone = Math.min(
+    smoothstep(12.0, 17.5, dLH),
+    smoothstep(2.8, 7.5, dTrail),
+    smoothstep(2.2, 6.0, Math.hypot(x - 0.5, z - 15.0))
+  );
+
+  const crag = ridgedFbm2D(x * 0.045 + 11, z * 0.045 + 7, 4, 404);
+  const micro = fbm2D(x * 0.14, z * 0.14, 3, 719);
+
+  // Gentle surf depression offshore toward -Z open ocean (west of headland)
+  const deepSeaSlope = (z < 5.0 && dLH > 46.0) ? -smoothstep(5.0, -8.0, z) * 7.0 : 0.0;
+
+  h += clearZone * inWaterMask * (crag * 4.8 + (micro - 0.5) * 1.4);
+  h += (1.0 - inWaterMask) * (-5.8 + (micro - 0.5) * 1.6);
+  h = Math.min(h, LH_Y + (dLH > 15.0 ? 2.5 : 0.0)) + deepSeaSlope;
+
+  // Lock plateau top completely flat around lighthouse foundation (dLH <= 13.5)
+  if (dLH < 13.5) {
+    const blend = smoothstep(10.5, 13.5, dLH);
+    h = THREE.MathUtils.lerp(LH_Y, h, blend);
+  }
+
+  return h;
+}
+
+class LastLighthouseCinematic {
   constructor() {
     this.canvas = document.getElementById('webglCanvas');
     this.subtitlesEl = document.getElementById('cinematicSubtitles');
@@ -36,47 +151,72 @@ class PhotorealisticHorrorCinematic {
     this.scene = null;
     this.camera = null;
     this.renderer = null;
+    this.composer = null;
+    this.horrorPass = null;
+    this.bloomPass = null;
 
-    // Timeline state
     this.clock = new THREE.Clock();
     this.elapsedTime = 0;
-    this.currentSceneIndex = 1;
-    this.totalDuration = 118; // 118 seconds total cinematic loop
+    this.currentSceneIndex = 0;
 
-    // 3D Objects & Materials
-    this.firstPersonHands = null;
-    this.armLeft = null;
-    this.armRight = null;
+    // Shared Shader Uniforms
+    this.shaderUniforms = {
+      uTime: { value: 0 },
+      uLightning: { value: 0 },
+      uVoidFactor: { value: 0 },
+      uGlitch: { value: 0 },
+      uIslandCenter: { value: new THREE.Vector3(LH_X, 0, LH_Z) }
+    };
+
+    // Scene Entity References
+    this.skyMat = null;
     this.oceanMesh = null;
-    this.oceanBaseY = null;
     this.oceanNormals = null;
+    this.islandMesh = null;
+    this.worldGroup = null;
     this.ghostShips = [];
     this.creatureGroup = null;
     this.creatureEyes = [];
+    this.lighthouseGroup = null;
+    this.interiorGroup = null;
     this.doorPivot = null;
     this.beaconGroup = null;
     this.beaconSpot = null;
-    this.beaconVolumetricCone = null;
-    this.moonLight = null;
-    this.terminalCanvas = null;
-    this.terminalCtx = null;
-    this.terminalTexture = null;
+    this.beaconBeamMat = null;
+    this.firstPersonHands = null;
+    this.armLeft = null;
+    this.armRight = null;
+    this.rainLines = null;
+    this.mistSprites = [];
+    this.flickerLights = [];
+    this.waterDrops = [];
+    this.voidFragments = [];
+
+    // Dynamic canvases
     this.oscCanvas = null;
     this.oscCtx = null;
     this.oscTexture = null;
-    this.rainParticles = null;
-    this.voidFragments = [];
-    this.flickerLights = [];
+    this.radioDialCanvas = null;
+    this.radioDialCtx = null;
+    this.radioDialTexture = null;
+    this.terminalCanvas = null;
+    this.terminalCtx = null;
+    this.terminalTexture = null;
+    this.reelMeshes = [];
+    this.compassNeedle = null;
 
-    // Limping cadence state
-    this.limpCycle = 0;
+    // Runtime state
     this.isLimping = false;
+    this.limpCycle = 0;
     this.jumpScareTriggered = false;
     this.voidDissolving = false;
-
+    this.voidProgress = 0;
+    this.lastRadioBeat = -1;
+    this.lastTerminalBeat = -1;
+    this.nextLightningTime = 5.5;
+    this.lightningTimer = 0;
     this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Check WebGL Support
     if (!this.checkWebGLSupport()) {
       if (this.webglFallback) this.webglFallback.style.display = 'flex';
       if (this.cinematicLoader) this.cinematicLoader.style.display = 'none';
@@ -89,79 +229,97 @@ class PhotorealisticHorrorCinematic {
   checkWebGLSupport() {
     try {
       const c = document.createElement('canvas');
-      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
     } catch {
       return false;
     }
   }
 
-  setLoadingProgress(p) {
+  setLoadingProgress(pct) {
     if (this.loaderFill) {
-      this.loaderFill.style.width = `${Math.min(100, Math.max(0, p))}%`;
+      this.loaderFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
     }
   }
 
   hideLoader() {
     setTimeout(() => {
-      if (this.cinematicLoader) {
-        this.cinematicLoader.classList.add('is-loaded');
-      }
-    }, 400);
+      if (this.cinematicLoader) this.cinematicLoader.classList.add('is-loaded');
+    }, 100);
   }
 
   init() {
-    this.setLoadingProgress(10);
+    this.setLoadingProgress(8);
 
-    // 1. Scene setup
+    // 1. Scene & Atmospheric Exponential Fog
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x040810);
-    this.scene.fog = new THREE.FogExp2(0x060c18, 0.0032);
+    this.scene.background = new THREE.Color(0x03070f);
+    this.scene.fog = new THREE.FogExp2(0x060e1a, 0.0085);
 
-    // 2. Camera setup
+    this.worldGroup = new THREE.Group();
+    this.scene.add(this.worldGroup);
+
+    // 2. Camera
     const aspect = window.innerWidth / window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(52, aspect, 0.1, 1400);
+    this.camera = new THREE.PerspectiveCamera(50, aspect, 0.08, 1200);
 
-    // 3. Renderer setup
+    // 3. Renderer
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.id = 'webglCanvas';
       document.body.appendChild(this.canvas);
     }
-
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.08;
 
-    this.setLoadingProgress(25);
+    this.setLoadingProgress(20);
 
-    // 4. Construct Photorealistic Environment
-    this.buildSkyAndMoon();
-    this.buildLighting();
-    this.setLoadingProgress(45);
+    // 4. Synthesize Procedural PBR Material Library
+    this.pbr = {
+      basalt: createBasaltRockTextures([14, 14]),
+      rock: createBasaltRockTextures([2, 2]),
+      masonry: createLighthouseMasonryTextures([8, 14]),
+      masonryHall: createLighthouseMasonryTextures([6, 3]),
+      wood: createWeatheredWoodTextures([3, 3]),
+      oceanNorm: createOceanRippleNormalMap(512),
+      mist: createSoftMistTexture(256),
+      ...createHandSkinAndGauzeTextures()
+    };
 
+    this.setLoadingProgress(38);
+
+    // 5. Sky & Baked Environment IBL Reflections
+    const moonDir = new THREE.Vector3(-0.08, 0.28, -0.95).normalize();
+    this.buildSkyDomeAndEnvironment(moonDir);
+    this.buildLighting(moonDir);
+    this.setLoadingProgress(52);
+
+    // 6. Island Terrain, Ocean, Ships, Creature
+    this.buildRockyIsland();
     this.buildOcean();
-    this.buildRockyBeachAndCliff();
-    this.setLoadingProgress(65);
-
     this.buildGhostShips();
     this.buildShadowCreature();
-    this.buildLighthouseStructure();
-    this.setLoadingProgress(85);
+    this.setLoadingProgress(70);
 
-    this.buildInteriorChambers();
+    // 7. Lighthouse Architecture & All 5 Enclosed Interior Chambers
+    this.buildLighthouseAndInteriors();
     this.buildFirstPersonHands();
     this.buildAtmosphere();
+    this.setLoadingProgress(88);
+
+    // 8. Post-Processing Pipeline (Bloom + Horror Grading + CRT Glitch)
+    this.setupPostProcessing();
     this.setLoadingProgress(100);
 
-    // 5. Setup Events
+    // 9. Events (Strictly only Sound Toggle + Responsive Resize; Zero Gameplay/Input)
     window.addEventListener('resize', () => this.onResize());
     if (this.soundToggleBtn) {
       this.soundToggleBtn.addEventListener('click', () => {
@@ -172,7 +330,10 @@ class PhotorealisticHorrorCinematic {
 
     this.hideLoader();
 
-    // 6. Begin Cinematic Loop
+    // Start Film from Scene 1
+    this.currentSceneIndex = 1;
+    this.onSceneTransition(1);
+
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
   }
@@ -186,1121 +347,1417 @@ class PhotorealisticHorrorCinematic {
     if (icon) icon.textContent = isOn ? '🔊' : '🔇';
   }
 
-  buildSkyAndMoon() {
-    // Atmospheric procedural stormy night sky with parted clouds
-    const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 1024;
-    skyCanvas.height = 512;
-    const sctx = skyCanvas.getContext('2d');
+  buildSkyDomeAndEnvironment(moonDir) {
+    this.skyMat = createStormSkyMaterial(moonDir);
+    const skyGeo = new THREE.SphereGeometry(780, 48, 32);
+    const skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
+    this.scene.add(skyMesh);
 
-    // Midnight ocean storm gradient
-    const skyGrad = sctx.createLinearGradient(0, 0, 0, 512);
-    skyGrad.addColorStop(0, '#02060e');
-    skyGrad.addColorStop(0.25, '#06101c');
-    skyGrad.addColorStop(0.55, '#0b1b2d');
-    skyGrad.addColorStop(0.8, '#14273c');
-    skyGrad.addColorStop(1, '#081422');
-    sctx.fillStyle = skyGrad;
-    sctx.fillRect(0, 0, 1024, 512);
-
-    // Deep stormy cloud masses parting around the moon
-    sctx.fillStyle = 'rgba(6, 14, 26, 0.75)';
-    for (let i = 0; i < 48; i++) {
-      const cx = (i * 27) % 1024;
-      const cy = 70 + Math.sin(i * 1.5) * 85;
-      const r = 90 + (i * 17) % 110;
-      sctx.beginPath();
-      sctx.arc(cx, cy, r, 0, Math.PI * 2);
-      sctx.fill();
+    // Bake PMREM environment cubemap from sky dome for wet basalt & water reflections
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      const envDome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), this.skyMat);
+      envScene.add(envDome);
+      const rt = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = rt.texture;
+      pmrem.dispose();
+    } catch (_) {
+      // Fallback safely if PMREM isn't supported
     }
-
-    // Moonlight break & radiant halo
-    const moonBreak = sctx.createRadialGradient(512, 175, 15, 512, 175, 290);
-    moonBreak.addColorStop(0, 'rgba(235, 246, 255, 0.95)');
-    moonBreak.addColorStop(0.12, 'rgba(180, 215, 245, 0.65)');
-    moonBreak.addColorStop(0.35, 'rgba(125, 175, 225, 0.3)');
-    moonBreak.addColorStop(0.65, 'rgba(40, 80, 130, 0.12)');
-    moonBreak.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    sctx.fillStyle = moonBreak;
-    sctx.fillRect(0, 0, 1024, 512);
-
-    // Cratered glowing moon disk
-    sctx.fillStyle = '#ffffff';
-    sctx.beginPath();
-    sctx.arc(512, 175, 34, 0, Math.PI * 2);
-    sctx.fill();
-
-    // Dark cloud wisps across the moon face
-    sctx.fillStyle = 'rgba(10, 20, 34, 0.45)';
-    sctx.beginPath();
-    sctx.ellipse(498, 170, 58, 16, -0.25, 0, Math.PI * 2);
-    sctx.fill();
-    sctx.beginPath();
-    sctx.ellipse(532, 186, 52, 13, 0.18, 0, Math.PI * 2);
-    sctx.fill();
-
-    const skyTex = new THREE.CanvasTexture(skyCanvas);
-    const skyGeo = new THREE.SphereGeometry(650, 32, 24);
-    skyGeo.scale(-1, 1, 1);
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false });
-    this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
-    this.scene.add(this.skyMesh);
-
-    // Glowing 3D Moon billboard
-    const moonGeo = new THREE.CircleGeometry(22, 32);
-    const moonMat = new THREE.MeshBasicMaterial({ color: 0xf5fbff, fog: false, side: THREE.DoubleSide });
-    this.moonMesh = new THREE.Mesh(moonGeo, moonMat);
-    this.moonMesh.position.set(0, 210, -320);
-    this.moonMesh.lookAt(0, 0, 0);
-    this.scene.add(this.moonMesh);
   }
 
-  buildLighting() {
-    // Ambient night ocean bounce (cool blue)
-    const ambient = new THREE.AmbientLight(0x182a3d, 1.4);
-    this.scene.add(ambient);
+  buildLighting(moonDir) {
+    // Low cold hemisphere bounce (slate sky above, dark sea below)
+    const hemi = new THREE.HemisphereLight(0x284261, 0x050b14, 1.15);
+    this.scene.add(hemi);
 
-    // Directional moonlight (casting dramatic shadows toward horizon)
-    this.moonLight = new THREE.DirectionalLight(0xa5cbef, 2.6);
-    this.moonLight.position.set(0, 210, -320);
+    // Directional Moon Key Light casting crisp soft shadows across rocks and tower
+    this.moonLight = new THREE.DirectionalLight(0x98bde2, 2.2);
+    this.moonLight.position.copy(moonDir).multiplyScalar(280);
     this.moonLight.castShadow = true;
-    this.moonLight.shadow.mapSize.width = 1024;
-    this.moonLight.shadow.mapSize.height = 1024;
-    this.moonLight.shadow.camera.near = 50;
-    this.moonLight.shadow.camera.far = 600;
-    const d = 120;
+    this.moonLight.shadow.mapSize.set(2048, 2048);
+    this.moonLight.shadow.camera.near = 40;
+    this.moonLight.shadow.camera.far = 520;
+    const d = 95;
     this.moonLight.shadow.camera.left = -d;
     this.moonLight.shadow.camera.right = d;
     this.moonLight.shadow.camera.top = d;
     this.moonLight.shadow.camera.bottom = -d;
+    this.moonLight.shadow.bias = -0.0005;
     this.scene.add(this.moonLight);
 
-    // Coastal Fill Light (illuminates wet shore rocks & player foreground)
-    const shoreFill = new THREE.DirectionalLight(0x5a7d9f, 1.2);
-    shoreFill.position.set(0, 60, 80);
-    shoreFill.target.position.set(0, 0, -50);
-    this.scene.add(shoreFill);
-    this.scene.add(shoreFill.target);
+    // Foreground shore fill light so rocks & hands never crush to pure pitch black
+    const rimFill = new THREE.DirectionalLight(0x3a5b80, 0.75);
+    rimFill.position.set(-40, 28, 65);
+    this.scene.add(rimFill);
 
-    // Distant Lightning
-    this.lightning = new THREE.PointLight(0xddeeff, 0, 900, 1.4);
-    this.lightning.position.set(-80, 160, -180);
-    this.scene.add(this.lightning);
+    // Storm Lightning Flash Source
+    this.lightningLight = new THREE.DirectionalLight(0xd2e8ff, 0);
+    this.lightningLight.position.set(-120, 180, -240);
+    this.scene.add(this.lightningLight);
+  }
+
+  /**
+   * Build sculpted coastal rock geometry with clean projection UVs (zero UV stretch stripes)
+   */
+  createBasaltOutcrop(rx, ry, rz, seed = 1) {
+    const geo = new THREE.IcosahedronGeometry(1.0, 3);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      const n1 = fbm2D(x * 2.2 + seed, z * 2.2 + y * 1.4, 3, seed * 19);
+      const ridge = ridgedFbm2D(x * 1.8 - y, z * 1.8 + seed, 2, seed * 31);
+      const scaleMod = 0.74 + n1 * 0.34 + ridge * 0.22;
+      if (y < -0.15) y *= 0.55;
+      const vx = x * rx * scaleMod;
+      const vy = y * ry * scaleMod;
+      const vz = z * rz * scaleMod;
+      pos.setXYZ(i, vx, vy, vz);
+      // Clean tri-planar UV mapping eliminating polar/vertical normal streaks
+      if (Math.abs(y) > 0.65) {
+        uv.setXY(i, vx * 0.35 + 0.5, vz * 0.35 + 0.5);
+      } else {
+        uv.setXY(i, (vx + vz) * 0.32 + 0.5, vy * 0.4 + 0.5);
+      }
+    }
+    geo.computeVertexNormals();
+    uv.needsUpdate = true;
+    return geo;
+  }
+
+  buildRockyIsland() {
+    this.islandGroup = new THREE.Group();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.basalt.map,
+      normalMap: this.pbr.basalt.normalMap,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughnessMap: this.pbr.basalt.roughnessMap,
+      roughness: 0.75,
+      metalness: 0.12
+    });
+
+    // High-resolution continuous heightmap terrain around island + headland
+    const terrainGeo = new THREE.PlaneGeometry(280, 240, 140, 120);
+    terrainGeo.rotateX(-Math.PI / 2);
+    // Offset grid center near middle of island between shore (0,15) and headland (64,-18)
+    const offsetX = 28;
+    const offsetZ = 2;
+    const pos = terrainGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i) + offsetX;
+      const wz = pos.getZ(i) + offsetZ;
+      const wy = getIslandElevation(wx, wz);
+      pos.setXYZ(i, wx, wy, wz);
+
+      // Subtle wetness darkening along tide line y < 2.2
+      const tideWet = smoothstep(-0.5, 2.8, wy);
+      const cVal = 0.42 + tideWet * 0.58;
+      colors[i * 3] = cVal * 0.9;
+      colors[i * 3 + 1] = cVal * 0.95;
+      colors[i * 3 + 2] = cVal;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+    terrainMat.vertexColors = true;
+
+    this.islandMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    this.islandMesh.castShadow = true;
+    this.islandMesh.receiveShadow = true;
+    this.islandGroup.add(this.islandMesh);
+
+    const outcropMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.rock.map,
+      normalMap: this.pbr.rock.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: this.pbr.rock.roughnessMap,
+      roughness: 0.62,
+      metalness: 0.08,
+      envMapIntensity: 0.45
+    });
+
+    // Place coastal basalt sea stacks & foreground shoreline rocks safely away from camera sightlines
+    const outcropCoords = [
+      [-14.0,  7.0, 2.6, 1.8, 2.3, 3],
+      [-8.5,   4.8, 1.7, 1.2, 1.5, 7],
+      [-19.0, 14.0, 3.4, 2.4, 3.0, 11],
+      [12.5,   3.5, 2.3, 1.6, 2.0, 19],
+      [18.0,   8.5, 3.0, 2.2, 2.5, 23],
+      [-16.5, 20.0, 2.6, 1.8, 2.2, 29],
+      [26.0, -10.0, 4.2, 3.4, 3.5, 37],
+      [42.0, -24.0, 5.5, 5.2, 4.8, 41],
+      [82.0, -26.0, 5.8, 5.8, 5.0, 47],
+      [78.0,  -4.0, 4.0, 3.6, 3.8, 53],
+      [48.0,   4.0, 3.2, 2.8, 3.0, 61]
+    ];
+    outcropCoords.forEach(([x, z, rx, ry, rz, seed]) => {
+      const y = getIslandElevation(x, z);
+      const geo = this.createBasaltOutcrop(rx, ry, rz, seed);
+      const m = new THREE.Mesh(geo, outcropMat);
+      m.position.set(x, y + ry * 0.25, z);
+      m.rotation.y = seed * 0.7;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.islandGroup.add(m);
+    });
+
+    // Distant jagged sea stacks rising out of breaking surf on West/North flanks
+    const stackCoords = [
+      [-42, -32, 4.8, 8.5, 4.5, 71],
+      [22,  -48, 5.4, 10.5, 5.0, 83],
+      [-28, -56, 3.5, 6.2, 3.8, 97]
+    ];
+    stackCoords.forEach(([x, z, rx, ry, rz, seed]) => {
+      const m = new THREE.Mesh(this.createBasaltOutcrop(rx, ry, rz, seed), outcropMat);
+      m.position.set(x, ry * 0.35 - 1.5, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.islandGroup.add(m);
+    });
+
+    // ── SCENE 03: THE INSCRIPTION SLAB (Natural curved beveled basalt boulder oriented cleanly to viewer)
+    const slabX = 3.55;
+    const slabZ = 9.5;
+    const slabGround = getIslandElevation(slabX, slabZ);
+    const slabGroup = new THREE.Group();
+    slabGroup.position.set(slabX, slabGround + 0.25, slabZ);
+
+    const slabPivot = new THREE.Group();
+    slabPivot.lookAt(2.25 - slabX, 1.25 - (slabGround + 0.25), 11.45 - slabZ);
+
+    const slabRockGeo = this.createBasaltOutcrop(1.38, 0.92, 0.65, 108);
+    // Slightly flatten front-facing hemisphere (+Z in slabPivot space) so decal wraps cleanly without burying
+    const srPos = slabRockGeo.attributes.position;
+    for (let i = 0; i < srPos.count; i++) {
+      const zVal = srPos.getZ(i);
+      if (zVal > 0.24) srPos.setZ(i, 0.24 + (zVal - 0.24) * 0.22);
+    }
+    slabRockGeo.computeVertexNormals();
+
+    const slabRock = new THREE.Mesh(slabRockGeo, outcropMat);
+    slabRock.castShadow = true;
+    slabRock.receiveShadow = true;
+    slabPivot.add(slabRock);
+
+    // Transparent wet blood carved decal resting cleanly centered on the front face
+    const inscrTex = createBloodInscriptionTexture(
+      ['YOU SHOULD NOT', 'HAVE COME HERE.'],
+      { font: '700 54px "Cormorant Garamond", Georgia, serif', color: '#da1c1c', glow: '#550505' }
+    );
+    const decalMat = new THREE.MeshStandardMaterial({
+      map: inscrTex,
+      transparent: true,
+      roughness: 0.22,
+      emissive: new THREE.Color(0x520606),
+      emissiveMap: inscrTex,
+      emissiveIntensity: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -3
+    });
+    const decalPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.78), decalMat);
+    decalPlane.position.set(0, 0.08, 0.34);
+    slabPivot.add(decalPlane);
+
+    const slabAccent = new THREE.PointLight(0x9bc4e8, 1.5, 6.5, 1.4);
+    slabAccent.position.set(-0.2, 0.95, 1.5);
+    slabPivot.add(slabAccent);
+
+    slabGroup.add(slabPivot);
+    this.islandGroup.add(slabGroup);
+
+    this.worldGroup.add(this.islandGroup);
   }
 
   buildOcean() {
-    // Procedural wave normal map generator for surface micro-chop & specular shimmer
-    const normCanvas = document.createElement('canvas');
-    normCanvas.width = 256;
-    normCanvas.height = 256;
-    const nctx = normCanvas.getContext('2d');
-    const nImg = nctx.createImageData(256, 256);
-    for (let y = 0; y < 256; y++) {
-      for (let x = 0; x < 256; x++) {
-        const u = (x / 256) * Math.PI * 4;
-        const v = (y / 256) * Math.PI * 4;
-        const dx = (Math.cos(u) + Math.cos(u * 2.3 + v)) * 0.25;
-        const dy = (Math.sin(v) + Math.sin(v * 2.1 + u)) * 0.25;
-        const idx = (y * 256 + x) * 4;
-        nImg.data[idx] = Math.floor((dx + 0.5) * 255);
-        nImg.data[idx + 1] = Math.floor((dy + 0.5) * 255);
-        nImg.data[idx + 2] = 255;
-        nImg.data[idx + 3] = 255;
-      }
-    }
-    nctx.putImageData(nImg, 0, 0);
+    this.oceanNormals = this.pbr.oceanNorm;
 
-    this.oceanNormals = new THREE.CanvasTexture(normCanvas);
-    this.oceanNormals.wrapS = THREE.RepeatWrapping;
-    this.oceanNormals.wrapT = THREE.RepeatWrapping;
-    this.oceanNormals.repeat.set(18, 18);
-
-    const oceanGeo = new THREE.PlaneGeometry(800, 800, 90, 90);
+    const oceanGeo = new THREE.PlaneGeometry(1050, 1050, 180, 180);
     oceanGeo.rotateX(-Math.PI / 2);
 
+    // Bake shoreline proximity attribute into vertices so GLSL produces white foamy surf lapping the island!
     const pos = oceanGeo.attributes.position;
-    this.oceanBaseY = new Float32Array(pos.count);
+    const coastProximity = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
-      this.oceanBaseY[i] = pos.getY(i);
+      const wx = pos.getX(i);
+      const wz = pos.getZ(i) - 180; // shift ocean plane toward horizon -Z while covering coastline
+      pos.setZ(i, wz);
+      const elev = getIslandElevation(wx, wz);
+      const band = 1.0 - Math.min(1.0, Math.abs(elev - 0.1) / 3.2);
+      coastProximity[i] = Math.max(0, band);
     }
+    oceanGeo.setAttribute('aCoastProximity', new THREE.BufferAttribute(coastProximity, 1));
 
     const oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x051322,
-      roughness: 0.08,
-      metalness: 0.85,
+      color: 0x051321,
+      roughness: 0.24,
+      metalness: 0.72,
       normalMap: this.oceanNormals,
       normalScale: new THREE.Vector2(0.85, 0.85),
-      flatShading: false
+      envMapIntensity: 0.78
     });
 
+    enhanceOceanMaterial(oceanMat, this.shaderUniforms);
+
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-    this.oceanMesh.position.y = -0.5;
+    this.oceanMesh.position.y = -0.15;
     this.oceanMesh.receiveShadow = true;
-    this.scene.add(this.oceanMesh);
+    this.worldGroup.add(this.oceanMesh);
   }
 
-  createDetailedRock(rx, ry, rz, seed = 1) {
-    // Procedural organic rock generator using perturbed icosahedron geometry
-    const geo = new THREE.IcosahedronGeometry(1.0, 2);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const noise = 1.0 + 0.24 * Math.sin(x * 3.5 + seed) * Math.cos(y * 3.2 + seed) + 0.16 * Math.cos(z * 4.5 + seed * 2.1);
-      // Flatten bottom slightly for natural ground placement
-      const flatY = y < -0.2 ? y * 0.75 : y;
-      pos.setXYZ(i, x * rx * noise, flatY * ry * noise, z * rz * noise);
+  /**
+   * Sculpted multi-rib 18th-century Galleon Hull (replaces boxy ships)
+   */
+  createSculptedHullGeometry() {
+    const segsZ = 16;
+    const halfProfile = [];
+    // Cross section vertices per rib (keel -> bilge -> beam -> gunwale -> sheer deck)
+    const ribPoints = 5;
+    const positions = [];
+    const indices = [];
+
+    for (let i = 0; i <= segsZ; i++) {
+      const t = i / segsZ; // 0 = stern (-19), 1 = bow (+20)
+      const z = THREE.MathUtils.lerp(-19, 20, t);
+      // Hull beam width envelope: square transom stern, wide belly, pointed prow stem
+      let beam = 0;
+      if (t < 0.15) {
+        beam = THREE.MathUtils.lerp(4.2, 6.2, t / 0.15);
+      } else if (t < 0.65) {
+        beam = 6.2 + Math.sin(((t - 0.15) / 0.5) * Math.PI) * 0.6;
+      } else {
+        const bowT = (t - 0.65) / 0.35;
+        beam = 6.2 * Math.pow(1.0 - bowT, 1.35);
+      }
+      // Sheer height: raised quarterdeck & stern castle, dipped mid-waist, lifted bow
+      const sternRise = t < 0.3 ? Math.pow(1.0 - t / 0.3, 1.4) * 3.8 : 0;
+      const bowRise = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 1.5) * 2.2 : 0;
+      const deckY = 4.2 + sternRise + bowRise;
+
+      // Symmetrical port + starboard points + keel
+      const pts = [
+        [0, 0, z],                           // 0: keel bottom
+        [-beam * 0.65, 1.6, z],              // 1: port bilge
+        [-beam, deckY, z],                   // 2: port gunwale
+        [0, deckY - 0.35, z],                // 3: center deck
+        [beam, deckY, z],                    // 4: stbd gunwale
+        [beam * 0.65, 1.6, z]                // 5: stbd bilge
+      ];
+      pts.forEach(p => positions.push(p[0], p[1], p[2]));
     }
+
+    const rowStride = 6;
+    for (let i = 0; i < segsZ; i++) {
+      const r0 = i * rowStride;
+      const r1 = (i + 1) * rowStride;
+      // Wrap around 0->1->2->3->4->5->0
+      for (let k = 0; k < rowStride; k++) {
+        const kn = (k + 1) % rowStride;
+        const a = r0 + k;
+        const b = r0 + kn;
+        const c = r1 + kn;
+        const d = r1 + k;
+        indices.push(a, b, c, a, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
     geo.computeVertexNormals();
     return geo;
   }
 
-  buildRockyBeachAndCliff() {
-    this.beachGroup = new THREE.Group();
-
-    // Dark wet glistening coastal stone material
-    const wetRockMat = new THREE.MeshStandardMaterial({
-      color: 0x0e1620,
-      roughness: 0.28,
-      metalness: 0.2,
-      flatShading: true
-    });
-
-    // Beach ground shoreline (top surface at y = 0.0)
-    const beachGeo = new THREE.CylinderGeometry(40, 60, 6, 24);
-    beachGeo.scale(1.4, 1, 1);
-    const beach = new THREE.Mesh(beachGeo, wetRockMat);
-    beach.position.set(0, -3.0, 10);
-    beach.receiveShadow = true;
-    this.beachGroup.add(beach);
-
-    // Clustered procedural coastal rocks along shoreline
-    const rockCoords = [
-      [-12, 0.2, 8, 1.8, 1.2, 1.6, 2],
-      [-8, 0.3, 5, 2.2, 1.4, 2.0, 4],
-      [-16, 0.1, 14, 2.6, 1.8, 2.4, 7],
-      [-4, 0.1, 3, 1.4, 0.9, 1.3, 11],
-      [8, 0.2, 6, 2.0, 1.3, 1.8, 13],
-      [14, 0.4, 9, 2.8, 1.6, 2.2, 17],
-      [18, 0.2, 13, 2.4, 1.5, 2.5, 21],
-      [-22, 0.3, 16, 3.2, 2.0, 3.0, 29]
-    ];
-    rockCoords.forEach(([x, y, z, rx, ry, rz, s]) => {
-      const rGeo = this.createDetailedRock(rx, ry, rz, s);
-      const rMesh = new THREE.Mesh(rGeo, wetRockMat);
-      rMesh.position.set(x, y, z);
-      rMesh.castShadow = true;
-      rMesh.receiveShadow = true;
-      this.beachGroup.add(rMesh);
-    });
-
-    // The First Inscription Boulder (Scene 03 - placed on the right shore)
-    const boulderGeo = this.createDetailedRock(1.8, 1.3, 1.6, 42);
-    const boulder = new THREE.Mesh(boulderGeo, wetRockMat);
-    boulder.position.set(3.8, 0.4, 4.2);
-    boulder.rotation.set(0.15, -0.3, 0.1);
-    boulder.castShadow = true;
-    boulder.receiveShadow = true;
-    this.beachGroup.add(boulder);
-
-    // High-contrast blood-red carved inscription: "YOU SHOULD NOT HAVE COME HERE."
-    const inscrCanvas = document.createElement('canvas');
-    inscrCanvas.width = 512;
-    inscrCanvas.height = 256;
-    const ctx = inscrCanvas.getContext('2d');
-    ctx.fillStyle = '#0e1620';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.font = 'bold 34px "Cormorant Garamond", serif';
-    ctx.fillStyle = '#cc1e1e';
-    ctx.shadowColor = '#4a0505';
-    ctx.shadowBlur = 8;
-    ctx.textAlign = 'center';
-    ctx.fillText('YOU SHOULD NOT', 256, 95);
-    ctx.fillText('HAVE COME HERE.', 256, 150);
-
-    const inscrTex = new THREE.CanvasTexture(inscrCanvas);
-    const inscrPlaneGeo = new THREE.PlaneGeometry(1.4, 0.7);
-    const inscrPlaneMat = new THREE.MeshStandardMaterial({
-      map: inscrTex,
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.96
-    });
-    const inscrMesh = new THREE.Mesh(inscrPlaneGeo, inscrPlaneMat);
-    inscrMesh.position.set(3.5, 0.55, 5.0);
-    inscrMesh.rotation.set(-0.2, -0.4, 0);
-    this.beachGroup.add(inscrMesh);
-
-    // Cliff base rising to the lighthouse on the east cliffside
-    const cliffGeo = new THREE.ConeGeometry(28, 28, 14);
-    const cliff = new THREE.Mesh(cliffGeo, wetRockMat);
-    cliff.position.set(70, 12, -15);
-    cliff.castShadow = true;
-    cliff.receiveShadow = true;
-    this.beachGroup.add(cliff);
-
-    this.scene.add(this.beachGroup);
-  }
-
   buildGhostShips() {
-    this.shipGroup = new THREE.Group();
+    const shipGroup = new THREE.Group();
+    const hullGeo = this.createSculptedHullGeometry();
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x090e15, roughness: 0.9 });
-    const sailMat = new THREE.MeshStandardMaterial({
-      color: 0x5a6d80,
-      roughness: 0.95,
+    const hullMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.wood.map,
+      normalMap: this.pbr.wood.normalMap,
+      roughness: 0.85,
+      color: 0x3b444e
+    });
+
+    const tatteredSailMat = new THREE.MeshStandardMaterial({
+      color: 0x5c7085,
+      roughness: 0.94,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.56,
       side: THREE.DoubleSide
     });
+    enhanceSailMaterial(tatteredSailMat, this.shaderUniforms);
 
-    // Helper to build a detailed 18th-century three-masted ghost galleon
-    const createShip = (x, y, z, scale, rotY) => {
+    const rigMat = new THREE.LineBasicMaterial({
+      color: 0x2a394a,
+      transparent: true,
+      opacity: 0.5
+    });
+
+    const createGhostShip = (x, y, z, scale, rotY, addLantern = true) => {
       const ship = new THREE.Group();
       ship.position.set(x, y, z);
-      ship.scale.set(scale, scale, scale);
+      ship.scale.setScalar(scale);
       ship.rotation.y = rotY;
 
-      // 1. Curved carved wooden hull with raised forecastle & multi-tier sterncastle
-      const hullGroup = new THREE.Group();
-      const mainHull = new THREE.Mesh(new THREE.BoxGeometry(13, 5.5, 38), woodMat);
-      mainHull.position.y = 2.5;
-      hullGroup.add(mainHull);
+      const hull = new THREE.Mesh(hullGeo, hullMat);
+      hull.castShadow = true;
+      hull.receiveShadow = true;
+      ship.add(hull);
 
-      // Raised forecastle (front)
-      const fcastle = new THREE.Mesh(new THREE.BoxGeometry(11, 3.2, 12), woodMat);
-      fcastle.position.set(0, 5.5, 14);
-      hullGroup.add(fcastle);
+      // Angled bowsprit
+      const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 15, 8), hullMat);
+      bowsprit.rotation.x = Math.PI / 2.7;
+      bowsprit.position.set(0, 8.2, 23.5);
+      ship.add(bowsprit);
 
-      // Raised sterncastle (back)
-      const stern = new THREE.Mesh(new THREE.BoxGeometry(12, 4.8, 14), woodMat);
-      stern.position.set(0, 6.2, -13);
-      hullGroup.add(stern);
+      // Stern Cabin Glowing Windows
+      const cabinWin = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.2, 1.4),
+        new THREE.MeshBasicMaterial({ color: 0xffaa44 })
+      );
+      cabinWin.position.set(0, 6.2, -19.05);
+      cabinWin.rotation.y = Math.PI;
+      ship.add(cabinWin);
 
-      // Angled bowsprit spar
-      const bsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 16, 6), woodMat);
-      bsprit.rotation.x = Math.PI / 3.2;
-      bsprit.position.set(0, 7.5, 23);
-      hullGroup.add(bsprit);
-
-      ship.add(hullGroup);
-
-      // 2. Three Stepped Masts with Crow's Nests & Billowing Curved Sails
-      const mastData = [
-        { z: 12, h: 30, rad: 0.45 }, // Foremast
-        { z: 0,  h: 36, rad: 0.52 }, // Mainmast (tallest)
-        { z: -12, h: 28, rad: 0.42 } // Mizzenmast
+      // 3 Masts + yards + wind-fluttering sails + stays/shrouds
+      const masts = [
+        { z: 10.5, h: 28, r: 0.42 },
+        { z: -0.5, h: 35, r: 0.52 },
+        { z: -11.5, h: 25, r: 0.38 }
       ];
+      const rigVerts = [];
 
-      mastData.forEach(({ z: mz, h: mh, rad: mr }) => {
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.65, mr, mh, 8), woodMat);
-        mast.position.set(0, mh * 0.5 + 3, mz);
+      masts.forEach(({ z: mz, h: mh, r: mr }) => {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.55, mr, mh, 8), hullMat);
+        mast.position.set(0, mh * 0.5 + 3.6, mz);
         ship.add(mast);
 
-        // Crow's nest platform
-        const cnest = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.6, 1.2, 10), woodMat);
-        cnest.position.set(0, mh * 0.68 + 3, mz);
-        ship.add(cnest);
+        // Rigging lines from masthead to gunwales & bowsprit
+        rigVerts.push(0, mh + 3.0, mz, -5.8, 4.5, mz - 1.5);
+        rigVerts.push(0, mh + 3.0, mz,  5.8, 4.5, mz - 1.5);
+        rigVerts.push(0, mh + 2.5, mz,  0, 10.5, 29.0);
 
-        // 3 tiers of yards and billowing sails
-        [0.45, 0.68, 0.88].forEach((relY, tier) => {
-          const sy = mh * relY + 3;
-          const w = 12 - tier * 2.4;
-
-          // Cross-yard
-          const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, w + 1.5, 6), woodMat);
+        [0.44, 0.68, 0.88].forEach((frac, tier) => {
+          const sy = mh * frac + 3.5;
+          const sw = 12.5 - tier * 2.6;
+          const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, sw + 1.4, 6), hullMat);
           yard.rotation.z = Math.PI / 2;
-          yard.position.set(0, sy + 2.2, mz);
+          yard.position.set(0, sy + 2.4, mz);
           ship.add(yard);
 
-          // Curved billowing sail (curved cylinder segment)
-          const sailGeo = new THREE.CylinderGeometry(w * 0.7, w * 0.7, 4.8, 10, 1, true, -Math.PI * 0.35, Math.PI * 0.7);
-          sailGeo.rotateY(Math.PI / 2);
-          const sail = new THREE.Mesh(sailGeo, sailMat);
-          sail.position.set(0, sy, mz + 0.4);
+          // Subdivided sail plane so GLSL wind flutter deforms cleanly
+          const sGeo = new THREE.PlaneGeometry(sw, 5.2, 8, 6);
+          const sail = new THREE.Mesh(sGeo, tatteredSailMat);
+          sail.position.set(0, sy - 0.2, mz + 0.35);
           ship.add(sail);
         });
       });
 
-      // 3. Amber ghost lantern on sterncastle
-      const lantern = new THREE.PointLight(0xffa834, 2.6, 50, 1.4);
-      lantern.position.set(0, 10, -20);
-      ship.add(lantern);
-      this.flickerLights.push({ light: lantern, base: 2.6, speed: 5.5 });
+      const rigGeo = new THREE.BufferGeometry();
+      rigGeo.setAttribute('position', new THREE.Float32BufferAttribute(rigVerts, 3));
+      ship.add(new THREE.LineSegments(rigGeo, rigMat));
 
-      this.shipGroup.add(ship);
-      this.ghostShips.push({ mesh: ship, baseX: x, baseZ: z, rotSpeed: 0.002 });
+      if (addLantern) {
+        const lantern = new THREE.PointLight(0xffa030, 1.8, 48, 1.4);
+        lantern.position.set(0, 9.2, -19.5);
+        ship.add(lantern);
+        this.flickerLights.push({ light: lantern, base: 1.8, speed: 4.5 });
+      }
+
+      shipGroup.add(ship);
+      this.ghostShips.push({ mesh: ship, baseY: y, phase: Math.random() * 6.28 });
     };
 
-    // 4 Ships prominently situated across horizon (Scene 02)
-    createShip(-55, 0, -170, 1.15, 0.35);
-    createShip(-12, 0, -210, 1.35, -0.15); // Center moonlight path
-    createShip(25, 0, -195, 1.2, -0.4);
-    createShip(60, 0, -180, 1.0, 0.25);
+    // 4 Staggered Ghost Galleons in Scene 02 Horizon (varied depth, scale, heading)
+    createGhostShip(-64, -0.3, -145, 0.95,  0.45, true);
+    createGhostShip(-12, -0.3, -188, 1.15, -0.18, true);
+    createGhostShip(42,  -0.3, -218, 0.92, -0.52, true);
+    createGhostShip(-98, -0.3, -238, 0.82,  0.72, false);
 
-    // 1 Ghost ship outside upper windows (Scene 09)
-    createShip(88, 52, -28, 0.65, 0.2);
+    // 1 Motionless Crippled Ship right outside Floor 3 North Window (Scene 09)
+    createGhostShip(66, -0.2, -56, 1.0, 0.42, true);
 
-    this.scene.add(this.shipGroup);
+    this.worldGroup.add(shipGroup);
   }
 
+  /**
+   * Tall Shadow Creature shrouded in mist with articulated spine & glowing red eyes
+   */
   buildShadowCreature() {
-    // The Red-Eyed Shadow Nightmare Figure (Scene 04)
-    this.creatureGroup = new THREE.Group();
-    this.creatureGroup.position.set(-18, 1.8, 14); // Behind player in coastal fog
-    this.creatureGroup.rotation.y = Math.PI * 0.15;
+    const cx = -6.8;
+    const cz = 20.5;
+    const cy = getIslandElevation(cx, cz);
 
-    const shadowMat = new THREE.MeshStandardMaterial({
-      color: 0x020406,
-      roughness: 0.98,
-      metalness: 0.05
+    this.creatureGroup = new THREE.Group();
+    this.creatureGroup.position.set(cx, cy + 0.15, cz);
+    this.creatureGroup.lookAt(2.25, cy + 0.15, 11.45);
+
+    const silhouetteMat = new THREE.MeshStandardMaterial({
+      color: 0x04070c,
+      roughness: 0.92,
+      metalness: 0.08
     });
 
-    // Gaunt elongated ribcage & torso (3.8m tall entity)
-    const torsoGeo = new THREE.CylinderGeometry(0.32, 0.18, 3.2, 8);
-    const torso = new THREE.Mesh(torsoGeo, shadowMat);
-    torso.position.y = 2.4;
+    // Tattered shadow shroud & bowed spectral lower form (fades into mist rather than stiff columns)
+    const shroudPts = [
+      new THREE.Vector2(0.55, 0.0),
+      new THREE.Vector2(0.38, 0.7),
+      new THREE.Vector2(0.24, 1.35),
+      new THREE.Vector2(0.18, 2.0),
+      new THREE.Vector2(0.42, 2.75),
+      new THREE.Vector2(0.32, 3.08),
+      new THREE.Vector2(0.12, 3.28)
+    ];
+    const torso = new THREE.Mesh(new THREE.LatheGeometry(shroudPts, 16), silhouetteMat);
     this.creatureGroup.add(torso);
 
-    // Hunched spinal vertebrae ridges
-    for (let s = 0; s < 6; s++) {
-      const spineSpike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 4), shadowMat);
-      spineSpike.rotation.x = -Math.PI / 3;
-      spineSpike.position.set(0, 1.6 + s * 0.3, -0.22);
-      this.creatureGroup.add(spineSpike);
+    // Jagged lower shadow tatters hanging around waist
+    for (let tIdx = 0; tIdx < 6; tIdx++) {
+      const ang = (tIdx / 6) * Math.PI * 2;
+      const tatter = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.55, 5), silhouetteMat);
+      tatter.position.set(Math.cos(ang) * 0.26, 0.75, Math.sin(ang) * 0.26);
+      tatter.rotation.set(Math.PI, 0, Math.sin(ang) * 0.15);
+      this.creatureGroup.add(tatter);
     }
 
-    // Tilted gaunt skull
-    const headGeo = new THREE.SphereGeometry(0.38, 12, 12);
-    headGeo.scale(0.75, 1.3, 0.85);
-    const head = new THREE.Mesh(headGeo, shadowMat);
-    head.position.set(0, 4.3, 0.08);
-    head.rotation.z = 0.12;
-    this.creatureGroup.add(head);
+    // Hunched shoulder blades + curved skeletal arm tubes ending in claws
+    [-1, 1].forEach(side => {
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.36, 2.88, -0.04),
+        new THREE.Vector3(side * 0.62, 2.05, 0.14),
+        new THREE.Vector3(side * 0.56, 1.15, 0.34),
+        new THREE.Vector3(side * 0.52, 0.65, 0.44)
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 14, 0.065, 7, false), silhouetteMat);
+      this.creatureGroup.add(arm);
 
-    // Piercing Glowing Red Eyes
-    const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0505, fog: false });
-
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.11, 4.38, 0.32);
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.11, 4.38, 0.32);
-    this.creatureGroup.add(eyeL, eyeR);
-
-    // Red eye volumetric glow
-    const redLight = new THREE.PointLight(0xff0505, 2.2, 12, 1.8);
-    redLight.position.set(0, 4.4, 0.45);
-    this.creatureGroup.add(redLight);
-    this.creatureEyes.push(eyeL, eyeR, redLight);
-
-    // Multi-jointed elongated arms terminating in long claw fingers
-    [-0.52, 0.52].forEach(side => {
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 2.0, 6), shadowMat);
-      upperArm.position.set(side, 2.8, 0);
-      upperArm.rotation.z = side * -0.15;
-      this.creatureGroup.add(upperArm);
-
-      const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.9, 6), shadowMat);
-      foreArm.position.set(side * 1.25, 1.2, 0.1);
-      foreArm.rotation.z = side * 0.1;
-      this.creatureGroup.add(foreArm);
-
-      // Claws
       for (let c = 0; c < 3; c++) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.35, 4), shadowMat);
-        claw.rotation.x = Math.PI / 3;
-        claw.position.set(side * 1.25 + (c - 1) * 0.04, 0.15, 0.18);
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.32, 5), silhouetteMat);
+        claw.position.set(side * 0.52 + (c - 1) * 0.04, 0.52, 0.48);
+        claw.rotation.x = Math.PI * 0.75;
         this.creatureGroup.add(claw);
       }
     });
 
-    this.scene.add(this.creatureGroup);
+    // Tilted gaunt cranium
+    const headGeo = new THREE.SphereGeometry(0.27, 14, 12);
+    headGeo.scale(0.76, 1.35, 0.92);
+    const head = new THREE.Mesh(headGeo, silhouetteMat);
+    head.position.set(0, 3.48, 0.16);
+    head.rotation.z = 0.15;
+    this.creatureGroup.add(head);
+
+    // Emissive crimson eyes triggering UnrealBloomPass halation!
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222, fog: false });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
+    eyeL.position.set(-0.085, 3.52, 0.37);
+    eyeR.position.set(0.085, 3.52, 0.37);
+    this.creatureGroup.add(eyeL, eyeR);
+
+    const redEyeGlow = new THREE.PointLight(0xff1010, 2.6, 14.0, 1.8);
+    redEyeGlow.position.set(0, 3.5, 0.55);
+    this.creatureGroup.add(redEyeGlow);
+    this.creatureEyes.push(eyeL, eyeR, redEyeGlow);
+
+    this.worldGroup.add(this.creatureGroup);
   }
 
-  buildLighthouseStructure() {
+  /**
+   * Complete Lighthouse Tower + All 5 Enclosed Interior Chambers
+   */
+  buildLighthouseAndInteriors() {
     this.lighthouseGroup = new THREE.Group();
-    this.lighthouseGroup.position.set(70, 24, -15); // Cliffside prominence
+    this.lighthouseGroup.position.set(LH_X, LH_Y, LH_Z);
 
-    // Procedural stone masonry bump map
-    const stoneCanvas = document.createElement('canvas');
-    stoneCanvas.width = 512;
-    stoneCanvas.height = 512;
-    const sctx = stoneCanvas.getContext('2d');
-    sctx.fillStyle = '#1c2836';
-    sctx.fillRect(0, 0, 512, 512);
-
-    // Coursed granite brick mortar grooves
-    sctx.strokeStyle = '#0b1016';
-    sctx.lineWidth = 4;
-    for (let y = 0; y < 512; y += 32) {
-      sctx.beginPath();
-      sctx.moveTo(0, y);
-      sctx.lineTo(512, y);
-      sctx.stroke();
-
-      const offset = (y / 32) % 2 === 0 ? 0 : 32;
-      for (let x = offset; x < 512; x += 64) {
-        sctx.beginPath();
-        sctx.moveTo(x, y);
-        sctx.lineTo(x, y + 32);
-        sctx.stroke();
-      }
-    }
-    const stoneTex = new THREE.CanvasTexture(stoneCanvas);
-    stoneTex.wrapS = THREE.RepeatWrapping;
-    stoneTex.wrapT = THREE.RepeatWrapping;
-    stoneTex.repeat.set(4, 12);
-
-    const stoneMat = new THREE.MeshStandardMaterial({
-      color: 0x16222e,
-      roughness: 0.85,
-      bumpMap: stoneTex,
-      bumpScale: 0.08
+    const extMasonryMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.masonry.map,
+      normalMap: this.pbr.masonry.normalMap,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughnessMap: this.pbr.masonry.roughnessMap,
+      roughness: 0.84,
+      side: THREE.DoubleSide
     });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x090e14, roughness: 0.55, metalness: 0.8 });
 
-    // 1. Tower Outer Shaft (16-sided octagonal tapered stone cylinder, 58m tall)
-    const shaftGeo = new THREE.CylinderGeometry(7.5, 12.5, 58, 16, 1, true);
-    const shaft = new THREE.Mesh(shaftGeo, stoneMat);
-    shaft.position.y = 29;
-    shaft.castShadow = true;
-    shaft.receiveShadow = true;
-    this.lighthouseGroup.add(shaft);
+    const intMasonryMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.masonryHall.map,
+      normalMap: this.pbr.masonryHall.normalMap,
+      normalScale: new THREE.Vector2(1.2, 1.2),
+      roughnessMap: this.pbr.masonryHall.roughnessMap,
+      roughness: 0.88,
+      side: THREE.DoubleSide
+    });
 
-    // 2. Entrance Doorway & Inscription (Scene 06)
-    const doorFrameGeo = new THREE.BoxGeometry(4.4, 7.0, 2.4);
-    const doorFrame = new THREE.Mesh(doorFrameGeo, stoneMat);
-    doorFrame.position.set(0, 3.5, 12.2);
-    this.lighthouseGroup.add(doorFrame);
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.wood.map,
+      normalMap: this.pbr.wood.normalMap,
+      roughness: 0.78,
+      color: 0x5c4a3c
+    });
 
-    // Carved message beside entrance: "STILL HERE?" and "IT KNOWS YOU ARE HERE."
-    const doorInscrCanvas = document.createElement('canvas');
-    doorInscrCanvas.width = 512;
-    doorInscrCanvas.height = 256;
-    const dCtx = doorInscrCanvas.getContext('2d');
-    dCtx.fillStyle = '#16222e';
-    dCtx.fillRect(0, 0, 512, 256);
-    dCtx.font = 'bold 44px "Cormorant Garamond", serif';
-    dCtx.fillStyle = '#cc2020';
-    dCtx.shadowColor = '#4a0505';
-    dCtx.shadowBlur = 8;
-    dCtx.textAlign = 'center';
-    dCtx.fillText('STILL HERE?', 256, 100);
-    dCtx.font = 'bold 22px "Cormorant Garamond", serif';
-    dCtx.fillStyle = '#aa1818';
-    dCtx.fillText('IT KNOWS YOU ARE HERE.', 256, 160);
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x161d24,
+      roughness: 0.52,
+      metalness: 0.78
+    });
 
-    const doorInscrTex = new THREE.CanvasTexture(doorInscrCanvas);
-    const doorInscrPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 1.1),
-      new THREE.MeshStandardMaterial({ map: doorInscrTex, transparent: true, opacity: 0.95 })
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xcca14a,
+      roughness: 0.25,
+      metalness: 0.88
+    });
+
+    // Foundation stone plinth anchoring seamlessly into plateau y = 0 (world y = 22)
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(9.8, 10.6, 1.2, 24), extMasonryMat);
+    plinth.position.y = -0.35;
+    plinth.receiveShadow = true;
+    plinth.castShadow = true;
+    this.lighthouseGroup.add(plinth);
+
+    // 1. TOWER RING 1 (Ground Entrance Hall y: 0..8.5) — leaves TRUE doorway portal facing +Z (theta = 0)
+    const ring1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.85, 9.5, 8.5, 28, 1, true, 0.27, Math.PI * 2 - 0.54),
+      extMasonryMat
     );
-    doorInscrPlane.position.set(-2.8, 4.2, 13.5);
-    this.lighthouseGroup.add(doorInscrPlane);
+    ring1.position.y = 4.25;
+    ring1.castShadow = true;
+    ring1.receiveShadow = true;
+    this.lighthouseGroup.add(ring1);
 
-    // Vintage Wall Lantern
-    const lanternGeo = new THREE.BoxGeometry(0.8, 1.4, 0.8);
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffaa44 });
-    const wallLantern = new THREE.Mesh(lanternGeo, lanternMat);
-    wallLantern.position.set(2.6, 5.0, 13.4);
-    this.lighthouseGroup.add(wallLantern);
+    // Portal stone arch header (y: 6.1..8.6 over doorway +Z)
+    const lintel = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.85, 9.02, 2.5, 8, 1, false, -0.29, 0.58),
+      extMasonryMat
+    );
+    lintel.position.y = 7.35;
+    lintel.castShadow = true;
+    this.lighthouseGroup.add(lintel);
 
-    const doorLanternLight = new THREE.PointLight(0xffaa44, 2.6, 20, 1.4);
-    doorLanternLight.position.set(2.6, 5.0, 13.8);
-    this.lighthouseGroup.add(doorLanternLight);
+    // Carved Granite Doorway Jamb Pillars & Threshold Step
+    const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 6.4, 1.5), extMasonryMat);
+    jambL.position.set(-2.3, 3.2, 9.0);
+    const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 6.4, 1.5), extMasonryMat);
+    jambR.position.set(2.3, 3.2, 9.0);
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.36, 2.4), extMasonryMat);
+    threshold.position.set(0, 0.18, 9.4);
+    this.lighthouseGroup.add(jambL, jambR, threshold);
 
-    // Heavy wooden door with diagonal cross braces (Pivot on left)
+    const doorOakMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.wood.map,
+      normalMap: this.pbr.wood.normalMap,
+      roughness: 0.72,
+      color: 0x7d5e43
+    });
+
+    // Hinged Heavy Timber Door (pivoting inward smoothly in Scene 6)
     this.doorPivot = new THREE.Group();
-    this.doorPivot.position.set(-1.8, 3.5, 13.2);
-
-    const doorGeo = new THREE.BoxGeometry(3.6, 6.2, 0.4);
-    doorGeo.translate(1.8, 0, 0);
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x1d140e, roughness: 0.8 });
-    this.doorMesh = new THREE.Mesh(doorGeo, doorMat);
-    this.doorPivot.add(this.doorMesh);
+    this.doorPivot.position.set(-1.82, 0.36, 8.95);
+    const doorSlab = new THREE.Mesh(new THREE.BoxGeometry(3.64, 5.75, 0.28), doorOakMat);
+    doorSlab.position.set(1.82, 2.875, 0);
+    doorSlab.castShadow = true;
+    this.doorPivot.add(doorSlab);
+    // Diagonal timber brace & iron strap hinges across door planks
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.34), doorOakMat);
+    brace.position.set(1.82, 2.9, 0.04);
+    brace.rotation.z = 0.55;
+    this.doorPivot.add(brace);
+    [1.4, 4.3].forEach(hy => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 0.36), ironMat);
+      strap.position.set(1.65, hy, 0);
+      this.doorPivot.add(strap);
+    });
     this.lighthouseGroup.add(this.doorPivot);
 
-    // 3. Cantilevered Stone Corbels under Gallery
-    for (let c = 0; c < 16; c++) {
-      const angle = (c / 16) * Math.PI * 2;
-      const corbel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.5, 1.8), stoneMat);
-      corbel.position.set(Math.cos(angle) * 7.8, 56.5, Math.sin(angle) * 7.8);
-      corbel.rotation.y = -angle;
-      this.lighthouseGroup.add(corbel);
-    }
-
-    // Balcony Gallery with wrought-iron balustrade
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 8.0, 2.0, 24), stoneMat);
-    gallery.position.y = 58;
-    this.lighthouseGroup.add(gallery);
-
-    const railing = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 2.4, 24, 1, true), ironMat);
-    railing.position.y = 59.8;
-    this.lighthouseGroup.add(railing);
-
-    // 4. Multi-pane Lantern Room & Rotating Beacon
-    const lanternGlassMat = new THREE.MeshBasicMaterial({
-      color: 0xffe288,
-      transparent: true,
-      opacity: 0.65,
-      fog: false
-    });
-    const domeGlass = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 8.5, 16, 1, true), lanternGlassMat);
-    domeGlass.position.y = 63.5;
-    this.lighthouseGroup.add(domeGlass);
-
-    const domeRoof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 5.0, 24), ironMat);
-    domeRoof.position.y = 69.8;
-    this.lighthouseGroup.add(domeRoof);
-
-    // Rotating Beacon Assembly
-    this.beaconGroup = new THREE.Group();
-    this.beaconGroup.position.set(0, 63.5, 0);
-
-    const lensCore = new THREE.Mesh(
-      new THREE.SphereGeometry(3.6, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false })
+    // Wrought-iron bulkhead cage wall lantern beside doorway (right side)
+    const lanternHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.85, 6), ironMat);
+    lanternHousing.position.set(2.55, 3.85, 9.65);
+    const lanternBulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffc66e })
     );
-    this.beaconGroup.add(lensCore);
+    lanternBulb.position.set(2.55, 3.82, 9.65);
+    const doorLanternLight = new THREE.PointLight(0xffa442, 9.5, 24.0, 1.35);
+    doorLanternLight.position.set(2.4, 3.8, 10.6);
+    this.flickerLights.push({ light: doorLanternLight, base: 9.5, speed: 6.2 });
+    this.lighthouseGroup.add(lanternHousing, lanternBulb, doorLanternLight);
 
-    // Radiant amber-gold lantern glow
-    const lanternGlow = new THREE.PointLight(0xffe099, 14.0, 140, 1.2);
-    this.beaconGroup.add(lanternGlow);
+    // Entrance Blood Carving ("STILL HERE?" + "IT KNOWS YOU ARE HERE.") on left stone pier
+    const doorInscrTex = createBloodInscriptionTexture(
+      ['STILL HERE?', 'IT KNOWS YOU ARE HERE.'],
+      { font: '700 44px "Cormorant Garamond", Georgia, serif', color: '#cc1c1c', glow: '#4f0606' }
+    );
+    const doorInscrMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 1.15),
+      new THREE.MeshStandardMaterial({
+        map: doorInscrTex,
+        transparent: true,
+        roughness: 0.26,
+        emissive: new THREE.Color(0x420606),
+        emissiveMap: doorInscrTex,
+        emissiveIntensity: 0.65,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
+    );
+    doorInscrMesh.position.set(-2.55, 2.75, 9.78);
+    doorInscrMesh.rotation.y = -0.22;
+    this.lighthouseGroup.add(doorInscrMesh);
 
-    this.beaconSpot = new THREE.SpotLight(0xffe8aa, 28.0, 700, Math.PI / 6, 0.35, 1.1);
-    this.beaconSpotTarget = new THREE.Object3D();
-    this.beaconSpotTarget.position.set(0, -20, 250);
-    this.beaconGroup.add(this.beaconSpotTarget);
-    this.beaconSpot.target = this.beaconSpotTarget;
-    this.beaconSpot.castShadow = true;
-    this.beaconGroup.add(this.beaconSpot);
+    // ── SCENE 07 INTERIOR: ENTRANCE HALL (y: 0..8.5)
+    const hallFloor = new THREE.Mesh(new THREE.CylinderGeometry(9.0, 9.0, 0.2, 28), woodMat);
+    hallFloor.position.y = 0.1;
+    hallFloor.receiveShadow = true;
+    this.lighthouseGroup.add(hallFloor);
 
-    // Volumetric cone
-    const coneGeo = new THREE.ConeGeometry(32, 320, 32, 1, true);
-    coneGeo.rotateX(-Math.PI / 2);
-    coneGeo.translate(0, 0, 160);
-    const coneMat = new THREE.MeshBasicMaterial({
-      color: 0xffe299,
-      transparent: true,
-      opacity: 0.32,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      fog: false
-    });
-    this.beaconVolumetricCone = new THREE.Mesh(coneGeo, coneMat);
-    this.beaconGroup.add(this.beaconVolumetricCone);
-
-    this.lighthouseGroup.add(this.beaconGroup);
-    this.scene.add(this.lighthouseGroup);
-  }
-
-  buildInteriorChambers() {
-    this.interiors = new THREE.Group();
-    this.interiors.position.copy(this.lighthouseGroup.position);
-
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x141b24, roughness: 0.9 });
-    const woodFloorMat = new THREE.MeshStandardMaterial({ color: 0x1f1712, roughness: 0.8 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.6, metalness: 0.7 });
-
-    // ── SCENE 07: ENTRANCE HALL (y: 0 - 8)
-    const f1Floor = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 0.8, 24), woodFloorMat);
-    f1Floor.position.y = 0.4;
-    f1Floor.receiveShadow = true;
-    this.interiors.add(f1Floor);
-
-    // Ceiling vault ribs
+    // Vaulted overhead stone rib arches
     for (let r = 0; r < 4; r++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.35, 8, 24, Math.PI), stoneMat);
-      rib.position.y = 7.5;
-      rib.rotation.y = r * (Math.PI / 4);
-      this.interiors.add(rib);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.28, 8, 20, Math.PI), intMasonryMat);
+      rib.position.y = 7.4;
+      rib.rotation.y = (r * Math.PI) / 4;
+      this.lighthouseGroup.add(rib);
     }
 
-    // Wall Inscription: "SOME THINGS SHOULD REMAIN LOST."
-    const f1InscrCanvas = document.createElement('canvas');
-    f1InscrCanvas.width = 512;
-    f1InscrCanvas.height = 128;
-    const f1Ctx = f1InscrCanvas.getContext('2d');
-    f1Ctx.fillStyle = '#141b24';
-    f1Ctx.fillRect(0, 0, 512, 128);
-    f1Ctx.font = '26px "Cormorant Garamond", serif';
-    f1Ctx.fillStyle = '#8f2222';
-    f1Ctx.fillText('SOME THINGS SHOULD REMAIN LOST.', 20, 70);
+    // Salvaged Table with Brass Compass & 4:04 Stopped Clock
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.2), woodMat);
+    table.position.set(-1.6, 1.1, -3.2);
+    const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 1.0), woodMat);
+    leg1.position.set(-2.6, 0.55, -3.2);
+    const leg2 = leg1.clone();
+    leg2.position.x = -0.6;
+    this.lighthouseGroup.add(table, leg1, leg2);
 
-    const f1InscrMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.6, 0.9),
-      new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(f1InscrCanvas), transparent: true })
+    const compassCase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 16), brassMat);
+    compassCase.position.set(-2.0, 1.2, -3.0);
+    this.compassNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.24), new THREE.MeshBasicMaterial({ color: 0xcc2222 }));
+    this.compassNeedle.position.set(-2.0, 1.24, -3.0);
+    this.lighthouseGroup.add(compassCase, this.compassNeedle);
+
+    // Hall Blood Inscription: "SOME THINGS SHOULD REMAIN LOST."
+    const hallInscrTex = createBloodInscriptionTexture('SOME THINGS SHOULD REMAIN LOST.', {
+      font: '700 34px "Cormorant Garamond", Georgia, serif',
+      color: '#c41a1a',
+      width: 768,
+      height: 220
+    });
+    const hallInscrMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 1.2),
+      new THREE.MeshStandardMaterial({
+        map: hallInscrTex,
+        transparent: true,
+        roughness: 0.28,
+        emissive: new THREE.Color(0x3b0505),
+        emissiveMap: hallInscrTex,
+        emissiveIntensity: 0.5,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
     );
-    f1InscrMesh.position.set(0, 3.8, -4.5);
-    this.interiors.add(f1InscrMesh);
+    hallInscrMesh.position.set(0, 2.8, -5.8);
+    this.lighthouseGroup.add(hallInscrMesh);
 
-    // Flickering interior lantern
-    const f1Lantern = new THREE.PointLight(0xffaa44, 2.4, 20, 1.4);
-    f1Lantern.position.set(-1.5, 4.2, 0);
-    this.interiors.add(f1Lantern);
-    this.flickerLights.push({ light: f1Lantern, base: 2.4, speed: 7.0 });
+    const hallLantern = new THREE.PointLight(0xffa448, 5.5, 20.0, 1.3);
+    hallLantern.position.set(0.8, 3.8, -2.5);
+    this.flickerLights.push({ light: hallLantern, base: 5.5, speed: 8.5 });
+    this.lighthouseGroup.add(hallLantern);
 
-    // ── SCENE 08: SPIRAL STAIRCASE (y: 6 - 28)
-    // Central Iron Newel Column
-    const newel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 28, 12), ironMat);
-    newel.position.set(0, 14, 0);
-    this.interiors.add(newel);
-
-    // 48 Cantilevered spiral steps with bullnose edges
-    for (let i = 0; i < 48; i++) {
-      const angle = i * 0.38;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 1.2), woodFloorMat);
-      step.position.set(Math.cos(angle) * 2.8, 1.2 + i * 0.52, Math.sin(angle) * 2.8);
-      step.rotation.y = -angle;
-      this.interiors.add(step);
+    // Dripping water drops from hall ceiling
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0x99ccff, transparent: true, opacity: 0.7 });
+    for (let d = 0; d < 6; d++) {
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), dropMat);
+      drop.position.set((Math.random() - 0.5) * 4, 2 + Math.random() * 5, (Math.random() - 0.5) * 4);
+      this.lighthouseGroup.add(drop);
+      this.waterDrops.push({ mesh: drop, speed: 3.8 + Math.random() * 1.6 });
     }
 
-    // Inscription: "THE STAIRS WERE SHORTER BEFORE."
-    const stairInscrCanvas = document.createElement('canvas');
-    stairInscrCanvas.width = 512;
-    stairInscrCanvas.height = 128;
-    const sCtx = stairInscrCanvas.getContext('2d');
-    sCtx.fillStyle = '#141b24';
-    sCtx.fillRect(0, 0, 512, 128);
-    sCtx.font = '24px "Cormorant Garamond", serif';
-    sCtx.fillStyle = '#9b2020';
-    sCtx.fillText('THE STAIRS WERE SHORTER BEFORE.', 30, 70);
+    // 2. TOWER RING 2 (Spiral Staircase Shaft y: 8.5..24.5)
+    const ring2 = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 8.85, 16.0, 28, 1, true), extMasonryMat);
+    ring2.position.y = 16.5;
+    ring2.castShadow = true;
+    ring2.receiveShadow = true;
+    this.lighthouseGroup.add(ring2);
 
-    const stairInscrMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 0.8),
-      new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(stairInscrCanvas), transparent: true })
+    // Annular floor landings with open central stair well (innerR = 3.9m)
+    [8.5, 24.5, 32.0, 44.8].forEach((fy, idx) => {
+      const outerR = idx === 0 ? 8.7 : idx === 1 ? 7.5 : idx === 2 ? 6.9 : 6.1;
+      const slabGeo = new THREE.RingGeometry(3.85, outerR, 28);
+      slabGeo.rotateX(-Math.PI / 2);
+      const slab = new THREE.Mesh(slabGeo, idx === 3 ? ironMat : woodMat);
+      slab.position.y = fy;
+      slab.receiveShadow = true;
+      this.lighthouseGroup.add(slab);
+    });
+
+    // Central Iron Newel & Continuous Spiral Treads + Balusters + Spiral Handrail (aligned cleanly to Scene 7->8->9)
+    const newel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 45.0, 12), ironMat);
+    newel.position.y = 22.5;
+    this.lighthouseGroup.add(newel);
+
+    const numSteps = 72;
+    const stairStepH = 0.45;
+    const stairDTheta = stairStepH * ((5 * Math.PI) / 24.0); // 2.5 turns per 24m -> lands cleanly on North (-Z) side!
+    const railPts = [];
+    for (let i = 0; i < numSteps; i++) {
+      const theta = Math.PI * 0.5 + i * stairDTheta;
+      const sy = 0.5 + i * stairStepH;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 0.95), woodMat);
+      step.position.set(Math.cos(theta) * 2.1, sy, Math.sin(theta) * 2.1);
+      step.rotation.y = -theta;
+      this.lighthouseGroup.add(step);
+
+      // Vertical wrought-iron baluster post at outer tip of step
+      const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.05, 6), ironMat);
+      baluster.position.set(Math.cos(theta) * 3.65, sy + 0.55, Math.sin(theta) * 3.65);
+      this.lighthouseGroup.add(baluster);
+      railPts.push(new THREE.Vector3(Math.cos(theta) * 3.65, sy + 1.08, Math.sin(theta) * 3.65));
+    }
+    const handrail = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 120, 0.055, 8, false),
+      ironMat
     );
-    stairInscrMesh.position.set(-4.2, 16.0, 0);
-    stairInscrMesh.rotation.y = Math.PI / 2;
-    this.interiors.add(stairInscrMesh);
+    this.lighthouseGroup.add(handrail);
 
-    // ── SCENE 09: THE WINDOWS (y: 28 - 38)
-    const windowCorridorFloor = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 0.8, 24), stoneMat);
-    windowCorridorFloor.position.y = 27.5;
-    this.interiors.add(windowCorridorFloor);
+    // Stairwell ambient sconces + Inscription: "THE STAIRS WERE SHORTER BEFORE."
+    [10.0, 17.5, 24.5].forEach(sy => {
+      const stairSconce = new THREE.PointLight(0x88b4d8, 2.8, 22, 1.25);
+      stairSconce.position.set(1.5, sy, -1.5);
+      this.lighthouseGroup.add(stairSconce);
+    });
 
-    // Inscription beside window: "THOSE SHIPS NEVER REACHED THE SHORE."
-    const winInscrCanvas = document.createElement('canvas');
-    winInscrCanvas.width = 512;
-    winInscrCanvas.height = 128;
-    const wCtx = winInscrCanvas.getContext('2d');
-    wCtx.fillStyle = '#141b24';
-    wCtx.fillRect(0, 0, 512, 128);
-    wCtx.font = '22px "Cormorant Garamond", serif';
-    wCtx.fillStyle = '#9b2020';
-    wCtx.fillText('THOSE SHIPS NEVER REACHED THE SHORE.', 15, 70);
-
-    const winInscrMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 0.8),
-      new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(winInscrCanvas), transparent: true })
+    const stairInscrTex = createBloodInscriptionTexture('THE STAIRS WERE SHORTER BEFORE.', {
+      font: '700 32px "Cormorant Garamond", Georgia, serif',
+      color: '#c41a1a',
+      width: 768,
+      height: 220
+    });
+    const stairInscr = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.0, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: stairInscrTex,
+        transparent: true,
+        roughness: 0.3,
+        emissive: new THREE.Color(0x3a0505),
+        emissiveMap: stairInscrTex,
+        emissiveIntensity: 0.5,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
     );
-    winInscrMesh.position.set(2.8, 30.5, -7.2);
-    this.interiors.add(winInscrMesh);
+    stairInscr.position.set(-6.9, 15.6, 0);
+    stairInscr.rotation.y = Math.PI / 2;
+    this.lighthouseGroup.add(stairInscr);
 
-    // Arched window aperture looking out to ghost ships
-    const winLight = new THREE.PointLight(0x7fa9cc, 3.2, 22, 1.2);
-    winLight.position.set(0, 31.0, -7.5);
-    this.interiors.add(winLight);
+    // 3. TOWER RING 3 (Window Gallery y: 24.5..32.0) — leaves TRUE open North Sea Window at -Z (theta = PI)
+    const winMasonryMat = extMasonryMat.clone();
+    winMasonryMat.roughness = 0.96;
+    winMasonryMat.envMapIntensity = 0.15; // matte dark masonry sill without white glare
 
-    // ── SCENE 10: THE SIGNAL ROOM (y: 38 - 48)
-    const radioRack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 2.0), ironMat);
-    radioRack.position.set(0, 41.5, -3.5);
-    this.interiors.add(radioRack);
+    const ring3 = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.0, 7.6, 7.5, 28, 1, true, Math.PI + 0.36, Math.PI * 2 - 0.72),
+      winMasonryMat
+    );
+    ring3.position.y = 28.25;
+    ring3.castShadow = true;
+    ring3.receiveShadow = true;
+    this.lighthouseGroup.add(ring3);
 
-    // Animated green oscilloscope CRT screen
+    // Lower parapet wall & upper lintel spanning the -Z window aperture
+    const winParapet = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.45, 7.6, 1.5, 8, 1, false, Math.PI - 0.38, 0.76),
+      winMasonryMat
+    );
+    winParapet.position.y = 25.25;
+    const winHeader = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.0, 7.15, 1.6, 8, 1, false, Math.PI - 0.38, 0.76),
+      winMasonryMat
+    );
+    winHeader.position.y = 31.2;
+    this.lighthouseGroup.add(winParapet, winHeader);
+
+    // Iron Cross Mullions & Glass Pane inside Window Aperture (-Z)
+    [-1.1, 0, 1.1].forEach(mx => {
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4.4, 0.14), ironMat);
+      vBar.position.set(mx, 28.2, -7.25);
+      this.lighthouseGroup.add(vBar);
+    });
+    const hBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.08, 0.14), ironMat);
+    hBar.position.set(0, 28.2, -7.25);
+    const winGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 4.5),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x6688aa,
+        transparent: true,
+        opacity: 0.14,
+        roughness: 0.1,
+        metalness: 0.1
+      })
+    );
+    winGlass.position.set(0, 28.2, -7.3);
+    this.lighthouseGroup.add(hBar, winGlass);
+
+    // Window Inscription beside north embrasure: "THOSE SHIPS NEVER REACHED THE SHORE."
+    const winInscrTex = createBloodInscriptionTexture(['THOSE SHIPS NEVER', 'REACHED THE SHORE.'], {
+      font: '700 32px "Cormorant Garamond", Georgia, serif',
+      color: '#c41a1a',
+      width: 640,
+      height: 220
+    });
+    const winInscr = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.8, 0.85),
+      new THREE.MeshStandardMaterial({
+        map: winInscrTex,
+        transparent: true,
+        roughness: 0.3,
+        emissive: new THREE.Color(0x3a0505),
+        emissiveMap: winInscrTex,
+        emissiveIntensity: 0.55,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
+    );
+    winInscr.position.set(2.2, 27.6, -6.3);
+    winInscr.rotation.y = -0.45;
+    this.lighthouseGroup.add(winInscr);
+
+    const winLight = new THREE.PointLight(0x7aa6cf, 2.8, 16, 1.4);
+    winLight.position.set(0, 29.0, -5.8);
+    this.lighthouseGroup.add(winLight);
+
+    // 4. TOWER RING 4 (Signal Room y: 32.0..44.0)
+    const ring4 = new THREE.Mesh(new THREE.CylinderGeometry(6.3, 7.0, 12.0, 28, 1, true), extMasonryMat);
+    ring4.position.y = 38.0;
+    ring4.castShadow = true;
+    ring4.receiveShadow = true;
+    this.lighthouseGroup.add(ring4);
+
+    // Solid ceiling separating Ring 4 and Glass Lantern Room except central stairwell
+    // Signal Room Analog Console at (0, 32.0, -3.4) facing +Z
+    const radioDesk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.0, 1.4), ironMat);
+    radioDesk.position.set(0, 32.5, -3.4);
+    const radioFaceplate = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 0.9), ironMat);
+    radioFaceplate.position.set(0, 33.62, -3.65);
+    this.lighthouseGroup.add(radioDesk, radioFaceplate);
+
+    // Oscilloscope CRT
     this.oscCanvas = document.createElement('canvas');
     this.oscCanvas.width = 256;
     this.oscCanvas.height = 256;
     this.oscCtx = this.oscCanvas.getContext('2d');
-    this.drawOscilloscopeWave(0);
-
     this.oscTexture = new THREE.CanvasTexture(this.oscCanvas);
     const oscScreen = new THREE.Mesh(
-      new THREE.CircleGeometry(0.7, 24),
+      new THREE.CircleGeometry(0.42, 24),
       new THREE.MeshBasicMaterial({ map: this.oscTexture, toneMapped: false })
     );
-    oscScreen.position.set(-1.0, 42.2, -2.48);
-    this.interiors.add(oscScreen);
+    oscScreen.position.set(-0.95, 33.65, -3.18);
+    this.lighthouseGroup.add(oscScreen);
 
-    // 6 Vacuum tubes with glowing orange heating filaments
-    for (let t = 0; t < 6; t++) {
-      const tubeBulb = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.08, 0.45, 10),
-        new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.75 })
-      );
-      tubeBulb.position.set(0.2 + (t % 3) * 0.35, 42.6 + Math.floor(t / 3) * 0.5, -2.45);
-      this.interiors.add(tubeBulb);
+    // Animated Analog Frequency Dial (404.1 - 404.9 MHz)
+    this.radioDialCanvas = document.createElement('canvas');
+    this.radioDialCanvas.width = 512;
+    this.radioDialCanvas.height = 192;
+    this.radioDialCtx = this.radioDialCanvas.getContext('2d');
+    this.radioDialTexture = new THREE.CanvasTexture(this.radioDialCanvas);
+    this.drawRadioDial(404.1, 'SIGNAL LOCKING...');
+    const dialPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.35, 0.5),
+      new THREE.MeshBasicMaterial({ map: this.radioDialTexture, toneMapped: false })
+    );
+    dialPlate.position.set(0.25, 33.7, -3.18);
+    this.lighthouseGroup.add(dialPlate);
+
+    // Spinning Reel-to-Reel Tape Spools
+    [-0.1, 0.55].forEach(rx => {
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16), brassMat);
+      reel.rotation.x = Math.PI / 2;
+      reel.position.set(rx, 33.25, -3.18);
+      this.lighthouseGroup.add(reel);
+      this.reelMeshes.push(reel);
+    });
+
+    // Glowing filament vacuum tubes
+    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xff7722 });
+    for (let t = 0; t < 5; t++) {
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 8), tubeMat);
+      bulb.position.set(1.05 + (t % 3) * 0.16, 33.25 + Math.floor(t / 3) * 0.28, -3.18);
+      this.lighthouseGroup.add(bulb);
     }
 
-    const radioGlow = new THREE.PointLight(0x33ff66, 2.2, 15, 1.4);
-    radioGlow.position.set(0, 42.0, -2.2);
-    this.interiors.add(radioGlow);
-    this.flickerLights.push({ light: radioGlow, base: 2.2, speed: 12.0 });
+    const sigLight = new THREE.PointLight(0x38e882, 2.5, 14, 1.4);
+    sigLight.position.set(0, 34.4, -2.5);
+    this.flickerLights.push({ light: sigLight, base: 2.5, speed: 11.0 });
+    this.lighthouseGroup.add(sigLight);
 
-    // ── SCENE 11 & 12: LANTERN ROOM & CRT TERMINAL (y: 48 - 60)
-    const termPedestal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.6), ironMat);
-    termPedestal.position.set(0, 51.2, 0);
-    this.interiors.add(termPedestal);
+    // 5. GALLERY DECK + CORBELS + GLASS LANTERN ROOM + FRESNEL PRISM
+    for (let c = 0; c < 18; c++) {
+      const ang = (c / 18) * Math.PI * 2;
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.8, 1.4), extMasonryMat);
+      corbel.position.set(Math.cos(ang) * 6.4, 43.8, Math.sin(ang) * 6.4);
+      corbel.rotation.y = -ang + Math.PI / 2;
+      this.lighthouseGroup.add(corbel);
+    }
 
-    const termBezel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.9, 1.8), ironMat);
-    termBezel.position.set(0, 53.2, 0);
-    this.interiors.add(termBezel);
+    const galleryDeck = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 6.4, 1.1, 28), extMasonryMat);
+    galleryDeck.position.y = 44.8;
+    galleryDeck.castShadow = true;
+    galleryDeck.receiveShadow = true;
+    this.lighthouseGroup.add(galleryDeck);
 
-    // Canvas-backed CRT terminal monitor
+    // Perimeter balustrade rail
+    const railRing = new THREE.Mesh(new THREE.TorusGeometry(7.35, 0.08, 8, 32), ironMat);
+    railRing.rotation.x = Math.PI / 2;
+    railRing.position.y = 46.8;
+    this.lighthouseGroup.add(railRing);
+    for (let p = 0; p < 24; p++) {
+      const a = (p / 24) * Math.PI * 2;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), ironMat);
+      post.position.set(Math.cos(a) * 7.35, 46.05, Math.sin(a) * 7.35);
+      this.lighthouseGroup.add(post);
+    }
+
+    // Multi-pane iron-astragal lantern house (y: 45.2..52.8)
+    const glassPane = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.0, 5.0, 7.2, 24, 1, true),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffe8b0,
+        emissive: new THREE.Color(0xffaa38),
+        emissiveIntensity: 0.42,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.14,
+        side: THREE.DoubleSide
+      })
+    );
+    glassPane.position.y = 49.0;
+    this.lighthouseGroup.add(glassPane);
+
+    for (let m = 0; m < 12; m++) {
+      const a = (m / 12) * Math.PI * 2;
+      const mullion = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 7.2, 6), ironMat);
+      mullion.position.set(Math.cos(a) * 5.05, 49.0, Math.sin(a) * 5.05);
+      this.lighthouseGroup.add(mullion);
+    }
+
+    const domeRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.8, 24), ironMat);
+    domeRoof.position.y = 54.4;
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.14, 2.8, 8), brassMat);
+    finial.position.y = 57.5;
+    this.lighthouseGroup.add(domeRoof, finial);
+
+    // ── ROTATING FRESNEL LENS DRUM + VOLUMETRIC BEAM (y = 50.8)
+    this.beaconGroup = new THREE.Group();
+    this.beaconGroup.position.set(0, 50.8, 0);
+
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 2.4, 16, 1, true), brassMat);
+    this.beaconGroup.add(drum);
+    const lensRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.14, 10, 24), brassMat);
+    lensRing1.position.z = 1.35;
+    const lensCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d4, fog: false })
+    );
+    this.beaconGroup.add(lensRing1, lensCore);
+
+    const lanternWarmGlow = new THREE.PointLight(0xffdc8e, 14.0, 95, 1.2);
+    this.beaconGroup.add(lanternWarmGlow);
+
+    this.beaconSpot = new THREE.SpotLight(0xffe5a3, 42.0, 620, Math.PI / 7, 0.55, 1.0);
+    const spotTarget = new THREE.Object3D();
+    spotTarget.position.set(0, -18, 220);
+    this.beaconGroup.add(spotTarget);
+    this.beaconSpot.target = spotTarget;
+    this.beaconGroup.add(this.beaconSpot);
+
+    // Soft-edged dual opposing truncated volumetric shafts flaring cleanly OUTWARD from Fresnel bullseyes
+    const beamGeo1 = new THREE.CylinderGeometry(1.3, 38.0, 340, 36, 1, true);
+    beamGeo1.rotateX(-Math.PI / 2); // apex (r=1.3, uv.y=1) at -170 -> translate +171.2 places apex right at lens
+    beamGeo1.translate(0, 0, 171.2);
+    const beamGeo2 = new THREE.CylinderGeometry(1.3, 34.0, 320, 36, 1, true);
+    beamGeo2.rotateX(Math.PI / 2); // apex at +160 -> translate -161.2 places apex at opposite lens
+    beamGeo2.translate(0, 0, -161.2);
+
+    this.beaconBeamMat = createVolumetricBeamMaterial();
+    this.beaconBeamMat.uniforms.uIntensity.value = 0.65;
+    const beamMesh1 = new THREE.Mesh(beamGeo1, this.beaconBeamMat);
+    const beamMesh2 = new THREE.Mesh(beamGeo2, this.beaconBeamMat);
+    this.beaconGroup.add(beamMesh1, beamMesh2);
+
+    this.lighthouseGroup.add(this.beaconGroup);
+
+    // ── SCENE 11 & 12: CRT DIAGNOSTIC TERMINAL IN LANTERN ROOM (y = 45.2)
+    const termPedestal = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 1.1), ironMat);
+    termPedestal.position.set(0, 45.78, -2.5);
+    const termShell = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.2, 1.2), ironMat);
+    termShell.position.set(0, 46.92, -2.55);
+    this.lighthouseGroup.add(termPedestal, termShell);
+
     this.terminalCanvas = document.createElement('canvas');
     this.terminalCanvas.width = 512;
     this.terminalCanvas.height = 384;
     this.terminalCtx = this.terminalCanvas.getContext('2d');
-    this.drawTerminalText('INITIALIZING...');
-
     this.terminalTexture = new THREE.CanvasTexture(this.terminalCanvas);
-    const crtScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.0, 1.5),
+    this.drawTerminalText(['SYSTEM STANDBY...']);
+
+    const termScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.3, 0.96),
       new THREE.MeshBasicMaterial({ map: this.terminalTexture, toneMapped: false })
     );
-    crtScreen.position.set(0, 53.2, 0.91);
-    this.interiors.add(crtScreen);
+    termScreen.position.set(0, 46.94, -1.94);
+    this.lighthouseGroup.add(termScreen);
 
-    const terminalGlow = new THREE.PointLight(0x55ff99, 1.8, 12, 1.5);
-    terminalGlow.position.set(0, 53.4, 1.2);
-    this.interiors.add(terminalGlow);
-    this.flickerLights.push({ light: terminalGlow, base: 1.8, speed: 18.0 });
+    const crtGlow = new THREE.PointLight(0x5ae696, 2.2, 10, 1.5);
+    crtGlow.position.set(0, 47.0, -1.6);
+    this.flickerLights.push({ light: crtGlow, base: 2.2, speed: 15.0 });
+    this.lighthouseGroup.add(crtGlow);
 
-    this.scene.add(this.interiors);
+    this.worldGroup.add(this.lighthouseGroup);
   }
 
-  drawOscilloscopeWave(time) {
-    if (!this.oscCtx) return;
-    const ctx = this.oscCtx;
-    ctx.fillStyle = '#010c04';
-    ctx.fillRect(0, 0, 256, 256);
-
-    // Phosphor grid
-    ctx.strokeStyle = 'rgba(0, 80, 20, 0.4)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 256; i += 32) {
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
-      ctx.stroke();
-    }
-
-    // Active modulated sine trace
-    ctx.strokeStyle = '#33ff66';
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = '#33ff66';
-    ctx.shadowBlur = 6;
-    ctx.beginPath();
-    for (let x = 0; x < 256; x += 2) {
-      const y = 128 + Math.sin(x * 0.08 + time * 6) * 35 * Math.sin(time * 2.5);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    if (this.oscTexture) this.oscTexture.needsUpdate = true;
-  }
-
-  drawTerminalText(lines) {
-    if (!this.terminalCtx) return;
-    const ctx = this.terminalCtx;
-    ctx.fillStyle = '#020d06';
-    ctx.fillRect(0, 0, 512, 384);
-
-    // Scanline raster effect
-    ctx.fillStyle = 'rgba(0, 40, 10, 0.35)';
-    for (let y = 0; y < 384; y += 4) {
-      ctx.fillRect(0, y, 512, 2);
-    }
-
-    ctx.font = '22px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#55ff99';
-    ctx.shadowColor = '#55ff99';
-    ctx.shadowBlur = 8;
-
-    const arr = Array.isArray(lines) ? lines : [lines];
-    arr.forEach((line, idx) => {
-      ctx.fillText(line, 28, 48 + idx * 34);
-    });
-
-    if (this.terminalTexture) this.terminalTexture.needsUpdate = true;
-  }
-
+  /**
+   * Sculpted Anatomical First-Person Hands with Coat Sleeves, Stained Gauze & Jointed Fingers
+   */
   buildFirstPersonHands() {
     this.firstPersonHands = new THREE.Group();
 
-    // Natural skin material with wet glistening roughness
     const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xb58066,
-      roughness: 0.42,
-      metalness: 0.12
+      map: this.pbr.skin.map,
+      normalMap: this.pbr.skin.normalMap,
+      roughnessMap: this.pbr.skin.roughnessMap,
+      roughness: 0.42
+    });
+    const woolMat = new THREE.MeshStandardMaterial({
+      color: 0x161d26,
+      roughness: 0.92
+    });
+    const gauzeMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.gauze.map,
+      normalMap: this.pbr.gauze.normalMap,
+      roughnessMap: this.pbr.gauze.roughnessMap,
+      roughness: 0.72
     });
 
-    // Dark weathered coastal wool coat
-    const clothMat = new THREE.MeshStandardMaterial({
-      color: 0x161c24,
-      roughness: 0.88,
-      metalness: 0.05
-    });
+    const createHandArm = (isLeft) => {
+      const arm = new THREE.Group();
+      const s = isLeft ? -1 : 1;
 
-    // Darker cuff trim
-    const cuffMat = new THREE.MeshStandardMaterial({
-      color: 0x0f131a,
-      roughness: 0.95
-    });
+      // Sculpted sleeve forearm using TubeGeometry along natural arm bend
+      const sleevePts = [
+        new THREE.Vector3(s * 0.14, -0.14, 0.34),
+        new THREE.Vector3(s * 0.08, -0.07, 0.14),
+        new THREE.Vector3(s * 0.03, -0.03, 0.01)
+      ];
+      const sleeveCurve = new THREE.CatmullRomCurve3(sleevePts);
+      const sleeve = new THREE.Mesh(new THREE.TubeGeometry(sleeveCurve, 10, 0.058, 12, false), woolMat);
+      arm.add(sleeve);
 
-    // Wounded gauze bandage wrapping
-    const bandageMat = new THREE.MeshStandardMaterial({
-      color: 0xbfb6a8,
-      roughness: 0.82
-    });
+      // Folded coat cuff ridge
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.045, 14), woolMat);
+      cuff.rotation.x = Math.PI / 2.2;
+      cuff.position.set(s * 0.03, -0.025, 0.0);
+      arm.add(cuff);
 
-    const createArm = (isLeft) => {
-      const armGroup = new THREE.Group();
-      const sign = isLeft ? -1 : 1;
+      // Wrist (blood-stained wrapped gauze on injured left wrist)
+      const wrist = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.038, 0.044, 0.07, 14),
+        isLeft ? gauzeMat : skinMat
+      );
+      wrist.rotation.x = Math.PI / 2.15;
+      wrist.position.set(s * 0.018, -0.015, -0.048);
+      arm.add(wrist);
 
-      // Forearm sleeve
-      const sleeveGeo = new THREE.CylinderGeometry(0.065, 0.082, 0.38, 14);
-      sleeveGeo.rotateX(Math.PI / 2.3);
-      const sleeve = new THREE.Mesh(sleeveGeo, clothMat);
-      sleeve.position.set(sign * 0.08, -0.06, 0.18);
-      armGroup.add(sleeve);
+      // Organic Rounded Palm (flattened sphere rather than sharp cube)
+      const palmGeo = new THREE.SphereGeometry(0.048, 14, 12);
+      palmGeo.scale(0.86, 0.36, 1.15);
+      const palm = new THREE.Mesh(palmGeo, isLeft ? skinMat : skinMat);
+      palm.position.set(0, -0.008, -0.108);
+      arm.add(palm);
 
-      // Coat Cuff
-      const cuffGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.04, 14);
-      cuffGeo.rotateX(Math.PI / 2.3);
-      const cuff = new THREE.Mesh(cuffGeo, cuffMat);
-      cuff.position.set(sign * 0.07, -0.045, 0.02);
-      armGroup.add(cuff);
+      // Opposable Two-Segment Thumb
+      const thumb1 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.038, 10), skinMat);
+      thumb1.position.set(s * -0.036, -0.008, -0.095);
+      thumb1.rotation.set(Math.PI / 2.6, 0, s * -0.45);
+      arm.add(thumb1);
 
-      // Wrist / Bandage
-      const wristGeo = new THREE.CylinderGeometry(0.048, 0.052, 0.06, 12);
-      wristGeo.rotateX(Math.PI / 2.3);
-      const wrist = new THREE.Mesh(wristGeo, isLeft ? bandageMat : skinMat);
-      wrist.position.set(sign * 0.06, -0.035, -0.03);
-      armGroup.add(wrist);
+      const thumb2 = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.03, 10), skinMat);
+      thumb2.position.set(s * -0.048, -0.006, -0.122);
+      thumb2.rotation.set(Math.PI / 2.2, 0, s * -0.2);
+      arm.add(thumb2);
 
-      // Palm
-      const palmGeo = new THREE.BoxGeometry(0.078, 0.028, 0.09);
-      const palm = new THREE.Mesh(palmGeo, skinMat);
-      palm.position.set(sign * 0.05, -0.025, -0.1);
-      armGroup.add(palm);
+      // 4 Jointed Tapered Fingers (proximal + curved distal tip)
+      const fingerSpecs = [
+        { xOff: -0.028, len: 0.056, r: 0.0095 },
+        { xOff: -0.009, len: 0.064, r: 0.010 },
+        { xOff:  0.011, len: 0.058, r: 0.0095 },
+        { xOff:  0.029, len: 0.046, r: 0.008 }
+      ];
+      fingerSpecs.forEach(({ xOff, len, r }) => {
+        const fx = s * -xOff;
+        const prox = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, len * 0.56, 8), skinMat);
+        prox.rotation.x = Math.PI / 2.35;
+        prox.position.set(fx, -0.008, -0.165);
+        arm.add(prox);
 
-      // Thumb
-      const thumbGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.055, 8);
-      thumbGeo.rotateZ(sign * Math.PI / 3.5);
-      const thumb = new THREE.Mesh(thumbGeo, skinMat);
-      thumb.position.set(sign * 0.095, -0.02, -0.09);
-      armGroup.add(thumb);
+        const dist = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.85, len * 0.48, 8), skinMat);
+        dist.rotation.x = Math.PI / 1.75; // natural gentle finger curl
+        dist.position.set(fx, -0.018, -0.194);
+        arm.add(dist);
+      });
 
-      // 4 Fingers
-      for (let f = 0; f < 4; f++) {
-        const fingerX = sign * (0.02 + f * 0.018);
-        const fingerLen = 0.052 - Math.abs(f - 1.5) * 0.006;
-        const fGeo = new THREE.CylinderGeometry(0.011, 0.012, fingerLen, 8);
-        fGeo.rotateX(Math.PI / 2.8);
-        const finger = new THREE.Mesh(fGeo, skinMat);
-        finger.position.set(fingerX, -0.03, -0.165);
-        armGroup.add(finger);
-      }
-
-      return armGroup;
+      return arm;
     };
 
-    this.armLeft = createArm(true);
-    this.armRight = createArm(false);
+    this.armLeft = createHandArm(true);
+    this.armRight = createHandArm(false);
 
-    // Initial position: subtly lowered at bottom edge
-    this.armLeft.position.set(-0.28, -0.38, -0.48);
-    this.armRight.position.set(0.28, -0.38, -0.48);
+    this.armLeft.position.set(-0.28, -0.36, -0.44);
+    this.armRight.position.set(0.28, -0.36, -0.44);
+    this.firstPersonHands.add(this.armLeft, this.armRight);
 
-    this.firstPersonHands.add(this.armLeft);
-    this.firstPersonHands.add(this.armRight);
-
-    // Soft moonlight fill on hands
-    const handLight = new THREE.PointLight(0xa5cbef, 0.65, 3.0);
-    handLight.position.set(0, 0.2, -0.3);
-    this.firstPersonHands.add(handLight);
+    // Subtle cool moonlight fill attached to hand rig
+    const handFill = new THREE.PointLight(0x88b0d8, 0.55, 1.8);
+    handFill.position.set(0, 0.15, -0.25);
+    this.firstPersonHands.add(handFill);
 
     this.camera.add(this.firstPersonHands);
     this.scene.add(this.camera);
   }
 
   buildAtmosphere() {
-    // 3D Storm Rain particles
-    const rainCount = 2200;
+    // 1. Velocity-Stretched Slanted Rain Streaks (LineSegments — NO square dot sprites!)
+    const rainCount = 1500;
+    const rainPos = new Float32Array(rainCount * 6);
+    for (let i = 0; i < rainCount; i++) {
+      const rx = (Math.random() - 0.5) * 180 + 28;
+      const ry = Math.random() * 95;
+      const rz = (Math.random() - 0.5) * 180;
+      const idx = i * 6;
+      rainPos[idx] = rx;
+      rainPos[idx + 1] = ry;
+      rainPos[idx + 2] = rz;
+      rainPos[idx + 3] = rx - 0.28; // wind-blown rain streak
+      rainPos[idx + 4] = ry - 1.55;
+      rainPos[idx + 5] = rz - 0.14;
+    }
     const rainGeo = new THREE.BufferGeometry();
-    const rainPos = new Float32Array(rainCount * 3);
-    for (let i = 0; i < rainCount * 3; i += 3) {
-      rainPos[i] = (Math.random() - 0.5) * 200;
-      rainPos[i + 1] = Math.random() * 120;
-      rainPos[i + 2] = (Math.random() - 0.5) * 200;
-    }
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-
-    const rainMat = new THREE.PointsMaterial({
-      color: 0x9bc8e8,
-      size: 0.65,
+    const rainMat = new THREE.LineBasicMaterial({
+      color: 0x8fb4d4,
       transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending
+      opacity: 0.22
     });
-    this.rainParticles = new THREE.Points(rainGeo, rainMat);
-    this.scene.add(this.rainParticles);
+    this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    this.worldGroup.add(this.rainLines);
 
-    // Floating digital fragments for Scene 12
-    this.voidGroup = new THREE.Group();
-    const fragMat = new THREE.MeshBasicMaterial({
-      color: 0x4488bb,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.0
-    });
-
-    for (let i = 0; i < 70; i++) {
-      const geo = new THREE.PlaneGeometry(1.4 + Math.random() * 3, 0.8 + Math.random() * 2);
-      const m = new THREE.Mesh(geo, fragMat);
-      m.position.set((Math.random() - 0.5) * 70, 50 + (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 70);
-      m.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-      this.voidFragments.push({
-        mesh: m,
-        rot: new THREE.Vector3(Math.random() * 0.02, Math.random() * 0.02, Math.random() * 0.02),
-        speed: 0.06 + Math.random() * 0.08
+    // 2. Soft Translucent Mist Billboards drifting around cove, creature & cliff base
+    const mistCoords = [
+      [-10.5, 22.0, 14],
+      [-7.5, 20.5, 11],
+      [-13.0, 24.0, 16],
+      [-18.0, -35.0, 32],
+      [28.0, -2.0, 22],
+      [54.0, -8.0, 26],
+      [42.0, 10.0, 24]
+    ];
+    mistCoords.forEach(([mx, mz, scale]) => {
+      const spMat = new THREE.SpriteMaterial({
+        map: this.pbr.mist,
+        color: 0x7692b0,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false
       });
-      this.voidGroup.add(m);
-    }
-    this.scene.add(this.voidGroup);
-  }
+      const sprite = new THREE.Sprite(spMat);
+      sprite.position.set(mx, Math.max(0.5, getIslandElevation(mx, mz)) + scale * 0.22, mz);
+      sprite.scale.set(scale * 1.4, scale * 0.65, 1);
+      this.worldGroup.add(sprite);
+      this.mistSprites.push({ sprite, baseX: mx, speed: 0.35 + Math.random() * 0.3 });
+    });
 
-  updateCinematicTimeline(dt) {
-    this.elapsedTime += dt;
-    const t = this.elapsedTime;
+    // 3. Monochromatic / Muted Grey-Green Webpage Fragment Shards for Scene 12 Void
+    const createFragTex = (idx) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 192;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(10, 16, 22, 0.72)';
+      ctx.fillRect(0, 0, 256, 192);
+      ctx.strokeStyle = 'rgba(120, 145, 160, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, 252, 188);
+      ctx.fillStyle = 'rgba(130, 155, 165, 0.2)';
+      ctx.fillRect(10, 10, 236, 22);
+      ctx.fillStyle = 'rgba(155, 180, 190, 0.55)';
+      ctx.font = '14px "JetBrains Mono", monospace';
+      const snippets = [
+        '404 // NOT FOUND',
+        '<div>LOCATION: NULL</div>',
+        'ERR_CONNECTION_VOID',
+        'SIGNAL: UNREACHABLE',
+        'PAGE_NEVER_EXISTED'
+      ];
+      ctx.fillText(snippets[idx % snippets.length], 16, 26);
+      ctx.strokeStyle = 'rgba(100, 125, 138, 0.28)';
+      ctx.strokeRect(14, 46, 105, 85);
+      ctx.fillRect(132, 48, 106, 10);
+      ctx.fillRect(132, 68, 86, 10);
+      ctx.fillRect(132, 88, 96, 10);
+      return new THREE.CanvasTexture(c);
+    };
 
-    let sceneIndex = 1;
-    let progress = 0;
-
-    if (t < 10) {
-      sceneIndex = 1;
-      progress = t / 10;
-    } else if (t < 20) {
-      sceneIndex = 2;
-      progress = (t - 10) / 10;
-    } else if (t < 29) {
-      sceneIndex = 3;
-      progress = (t - 20) / 9;
-    } else if (t < 39) {
-      sceneIndex = 4;
-      progress = (t - 29) / 10;
-    } else if (t < 50) {
-      sceneIndex = 5;
-      progress = (t - 39) / 11;
-    } else if (t < 61) {
-      sceneIndex = 6;
-      progress = (t - 50) / 11;
-    } else if (t < 71) {
-      sceneIndex = 7;
-      progress = (t - 61) / 10;
-    } else if (t < 81) {
-      sceneIndex = 8;
-      progress = (t - 71) / 10;
-    } else if (t < 90) {
-      sceneIndex = 9;
-      progress = (t - 81) / 9;
-    } else if (t < 101) {
-      sceneIndex = 10;
-      progress = (t - 90) / 11;
-    } else if (t < 110) {
-      sceneIndex = 11;
-      progress = (t - 101) / 9;
-    } else if (t < 125) {
-      sceneIndex = 12;
-      progress = (t - 110) / 15;
-    } else {
-      // Loop smoothly
-      this.elapsedTime = 0;
-      this.resetVoid();
-      return;
-    }
-
-    if (sceneIndex !== this.currentSceneIndex) {
-      this.currentSceneIndex = sceneIndex;
-      this.onSceneTransition(sceneIndex);
-    }
-
-    this.interpolateFirstPersonCamera(sceneIndex, progress, dt);
-  }
-
-  onSceneTransition(idx) {
-    switch (idx) {
-      case 1:
-        this.setSubtitles("YOU WAKE UP...", "The storm rages overhead. Your body aches.");
-        window.HorrorAudio?.setCadence('normal');
-        break;
-      case 2:
-        this.setSubtitles("...TO AN ENDLESS OCEAN.", "Far out in the mist, abandoned ships drift without wind.");
-        window.HorrorAudio?.playGhostShipHorn();
-        break;
-      case 3:
-        this.setSubtitles("YOU SHOULD NOT HAVE COME HERE.", '"No ship will come for you."');
-        break;
-      case 4:
-        this.setSubtitles("BUT IT'S NOT ALONE...", "Something watches from the fog.");
-        this.jumpScareTriggered = false;
-        break;
-      case 5:
-        this.setSubtitles("AND THEN... YOU SEE IT.", "The lighthouse looms above the cliff. You run.");
-        window.HorrorAudio?.setCadence('injured_run');
-        this.isLimping = true;
-        break;
-      case 6:
-        this.setSubtitles("THE LIGHTHOUSE AWAITS...", '"STILL HERE? IT KNOWS YOU ARE HERE."');
-        this.isLimping = false;
-        window.HorrorAudio?.setCadence('normal');
-        window.HorrorAudio?.playDoorCreak();
-        break;
-      case 7:
-        this.setSubtitles("...AND THE TRUTH LIES WITHIN.", '"SOME THINGS SHOULD REMAIN LOST."');
-        window.HorrorAudio?.playWaterDrip();
-        break;
-      case 8:
-        this.setSubtitles("FLOOR II · THE STAIRCASE", '"THE STAIRS WERE SHORTER BEFORE."');
-        this.isLimping = true;
-        break;
-      case 9:
-        this.setSubtitles("FLOOR III · THE WINDOWS", '"THOSE SHIPS NEVER REACHED THE SHORE."');
-        this.isLimping = false;
-        window.HorrorAudio?.playGhostShipHorn();
-        break;
-      case 10:
-        this.setSubtitles(
-          "FLOOR IV · THE SIGNAL ROOM",
-          '[FREQUENCY 404.5 MHz] · "CAN ANYONE HEAR ME?"'
-        );
-        window.HorrorAudio?.playRadioVoiceTransmission("CAN ANYONE HEAR ME? THE LIGHT IS NOT FOR SHIPS.");
-        break;
-      case 11:
-        this.setSubtitles(
-          "FLOOR V · THE LANTERN ROOM",
-          '"IF YOU MADE IT THIS FAR, YOU ALREADY KNOW SOMETHING IS WRONG."'
-        );
-        this.drawTerminalText([
-          "LOCATION: UNKNOWN",
-          "REALITY STATUS: NOT FOUND",
-          "PAGE STATUS: NEVER EXISTED",
-          "VISITOR STATUS: UNEXPECTED"
-        ]);
-        break;
-      case 12:
-        this.setSubtitles("ERROR 404", '"YOU WERE NEVER MEANT TO EXIST HERE."');
-        this.startVoidDissolution();
-        break;
+    const sharedTextures = [0, 1, 2, 3, 4].map(createFragTex);
+    for (let f = 0; f < 46; f++) {
+      const fMat = new THREE.MeshBasicMaterial({
+        map: sharedTextures[f % sharedTextures.length],
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        fog: false,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6 + Math.random() * 2.4, 1.8 + Math.random() * 1.6), fMat);
+      mesh.position.set(
+        LH_X + (Math.random() - 0.5) * 60,
+        LH_Y + 46 + (Math.random() - 0.5) * 42,
+        LH_Z + (Math.random() - 0.5) * 60
+      );
+      mesh.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.4);
+      this.scene.add(mesh);
+      this.voidFragments.push({
+        mesh,
+        rotSpeed: new THREE.Vector3((Math.random() - 0.5) * 0.008, (Math.random() - 0.5) * 0.012, 0),
+        floatSpeed: 0.25 + Math.random() * 0.45
+      });
     }
   }
+
+  setupPostProcessing() {
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.34, // controlled bloom for lighthouse beam, crimson eyes, vacuum tubes & CRT
+      0.55, // crisp tight glow radius
+      0.88  // high threshold preventing ocean/moon whiteout washes
+    );
+    this.composer.addPass(this.bloomPass);
+
+    this.horrorPass = new ShaderPass(CinematicHorrorShader);
+    this.composer.addPass(this.horrorPass);
+
+    this.composer.addPass(new OutputPass());
+  }
+
+  // ── DYNAMIC CONSOLE TEXTURE DRAWERS ──────────────────────
+
+  drawOscilloscopeWave(time) {
+    if (!this.oscCtx) return;
+    const ctx = this.oscCtx;
+    ctx.fillStyle = '#020e06';
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(40, 120, 60, 0.35)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 256; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, i); ctx.lineTo(256, i);
+      ctx.moveTo(i, 0); ctx.lineTo(i, 256);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#55ff99';
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#44ff88';
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    for (let x = 0; x < 256; x += 2) {
+      const wave = Math.sin(x * 0.09 + time * 7.5) * (24 + Math.sin(time * 3.1) * 18);
+      const jitter = (Math.sin(x * 0.45 - time * 19.0) * 6);
+      const y = 128 + wave + jitter;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (this.oscTexture) this.oscTexture.needsUpdate = true;
+  }
+
+  drawRadioDial(freq, statusLabel) {
+    if (!this.radioDialCtx) return;
+    const ctx = this.radioDialCtx;
+    ctx.fillStyle = '#181209';
+    ctx.fillRect(0, 0, 512, 192);
+
+    // Warm backlit amber glass frame
+    ctx.strokeStyle = '#8f6930';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, 500, 180);
+
+    // Frequency ticks 404.0 -> 405.0
+    ctx.strokeStyle = '#b88f4c';
+    ctx.lineWidth = 2;
+    ctx.font = '18px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#d4aa62';
+    ctx.textAlign = 'center';
+    for (let i = 0; i <= 10; i++) {
+      const tx = 46 + i * 42;
+      const major = i % 2 === 0;
+      ctx.beginPath();
+      ctx.moveTo(tx, 74);
+      ctx.lineTo(tx, major ? 105 : 90);
+      ctx.stroke();
+      if (major) {
+        const tickLabel = i === 10 ? '405.0' : `404.${i}`;
+        ctx.fillText(tickLabel, tx, 126);
+      }
+    }
+
+    // Active red tuning needle
+    const needleNorm = Math.max(0, Math.min(1, freq - 404.0));
+    const nx = 46 + needleNorm * 420;
+    ctx.strokeStyle = '#ff3838';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(nx, 35);
+    ctx.lineTo(nx, 118);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffcb77';
+    ctx.font = 'bold 20px "JetBrains Mono", monospace';
+    ctx.fillText(`${freq.toFixed(1)} MHz · ${statusLabel}`, 256, 162);
+
+    if (this.radioDialTexture) this.radioDialTexture.needsUpdate = true;
+  }
+
+  drawTerminalText(lines) {
+    if (!this.terminalCtx) return;
+    const ctx = this.terminalCtx;
+    ctx.fillStyle = '#030d09';
+    ctx.fillRect(0, 0, 512, 384);
+
+    // Muted phosphor green-grey raster scanlines
+    ctx.fillStyle = 'rgba(20, 48, 36, 0.35)';
+    for (let y = 0; y < 384; y += 4) ctx.fillRect(0, y, 512, 2);
+
+    ctx.font = '20px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#8bb59e';
+    ctx.shadowColor = '#66b08a';
+    ctx.shadowBlur = 7;
+
+    const list = Array.isArray(lines) ? lines : [lines];
+    list.forEach((line, idx) => {
+      ctx.fillText(line, 26, 48 + idx * 34);
+    });
+    ctx.shadowBlur = 0;
+
+    if (this.terminalTexture) this.terminalTexture.needsUpdate = true;
+  }
+
+  // ── NARRATIVE TIMELINE & CAMERA CHOREOGRAPHY ─────────────
 
   setSubtitles(eyebrow, text) {
     if (!this.subtitlesEl) return;
@@ -1313,259 +1770,466 @@ class PhotorealisticHorrorCinematic {
     this.subtitlesEl.classList.add('is-active');
   }
 
-  interpolateFirstPersonCamera(idx, p, dt) {
-    const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
-    let pos = new THREE.Vector3();
-    let look = new THREE.Vector3();
+  updateCinematicTimeline(dt) {
+    this.elapsedTime += dt;
+    const t = this.elapsedTime;
 
-    // Limping Head-Bob simulation
-    let limpOffset = 0;
+    // 12-Scene Duration Table (Total 140s full automated loop)
+    const boundaries = [10, 19, 28, 38, 50, 61, 71, 83, 93, 106, 117, 140];
+    let sceneIdx = 1;
+    let sceneStart = 0;
+    let sceneEnd = boundaries[0];
+
+    for (let i = 0; i < boundaries.length; i++) {
+      if (t < boundaries[i]) {
+        sceneIdx = i + 1;
+        sceneStart = i === 0 ? 0 : boundaries[i - 1];
+        sceneEnd = boundaries[i];
+        break;
+      }
+      if (i === boundaries.length - 1) {
+        // Loop cleanly back to Scene 1
+        this.elapsedTime = 0;
+        this.resetWorldState();
+        this.currentSceneIndex = 1;
+        this.onSceneTransition(1);
+        return;
+      }
+    }
+
+    const progress = Math.max(0, Math.min(1, (t - sceneStart) / (sceneEnd - sceneStart)));
+
+    if (sceneIdx !== this.currentSceneIndex) {
+      this.currentSceneIndex = sceneIdx;
+      this.onSceneTransition(sceneIdx);
+    }
+
+    this.handleSequentialSceneBeats(sceneIdx, progress);
+    this.updateCameraAndCharacter(sceneIdx, progress, dt);
+  }
+
+  onSceneTransition(idx) {
+    switch (idx) {
+      case 1:
+        this.setSubtitles('YOU WAKE UP...', 'Cold salt water laps at your boots. The storm sky spins above.');
+        window.HorrorAudio?.setEnvironmentMix('exterior');
+        window.HorrorAudio?.setCadence('normal');
+        break;
+      case 2:
+        this.setSubtitles('...TO AN ENDLESS OCEAN.', 'Beyond the jagged shoals, dark galleons drift without wind.');
+        window.HorrorAudio?.playGhostShipHorn();
+        break;
+      case 3:
+        this.setSubtitles('YOU SHOULD NOT HAVE COME HERE.', 'The words are carved fresh into the wet basalt.');
+        break;
+      case 4:
+        this.setSubtitles("BUT IT'S NOT ALONE...", 'Something tall watches from the coastal mist.');
+        this.jumpScareTriggered = false;
+        break;
+      case 5:
+        this.setSubtitles('AND THEN... YOU SEE IT.', 'A sweeping light atop the cliff headland. You run.');
+        window.HorrorAudio?.setCadence('injured_run');
+        this.isLimping = true;
+        break;
+      case 6:
+        this.setSubtitles('THE LIGHTHOUSE AWAITS...', '"STILL HERE? ... IT KNOWS YOU ARE HERE."');
+        this.isLimping = false;
+        window.HorrorAudio?.setCadence('normal');
+        window.HorrorAudio?.playDoorCreak();
+        break;
+      case 7:
+        this.setSubtitles('...AND THE TRUTH LIES WITHIN.', '"SOME THINGS SHOULD REMAIN LOST."');
+        window.HorrorAudio?.setEnvironmentMix('interior');
+        window.HorrorAudio?.playWaterDrip();
+        break;
+      case 8:
+        this.setSubtitles('FLOOR II · THE STAIRCASE', '"THE STAIRS WERE SHORTER BEFORE."');
+        this.isLimping = true;
+        break;
+      case 9:
+        this.setSubtitles('FLOOR III · THE WINDOWS', '"THOSE SHIPS NEVER REACHED THE SHORE."');
+        this.isLimping = false;
+        window.HorrorAudio?.playGhostShipHorn();
+        break;
+      case 10:
+        this.lastRadioBeat = -1;
+        window.HorrorAudio?.setEnvironmentMix('signal');
+        break;
+      case 11:
+        this.lastTerminalBeat = -1;
+        window.HorrorAudio?.setEnvironmentMix('interior');
+        this.setSubtitles('FLOOR V · THE LANTERN ROOM', 'A dying phosphor terminal hums beneath the brass lens.');
+        break;
+      case 12:
+        window.HorrorAudio?.setEnvironmentMix('void');
+        this.startVoidDissolution();
+        this.setSubtitles('ERROR 404', '"YOU WERE NEVER MEANT TO EXIST HERE."');
+        break;
+    }
+  }
+
+  handleSequentialSceneBeats(idx, p) {
+    // Scene 10: Complete 6-Transmission Sequence across 404.1 -> 404.9 MHz
+    if (idx === 10) {
+      const broadcasts = [
+        { p: 0.00, freq: 404.1, line: 'Can anyone hear me?', whisper: false },
+        { p: 0.17, freq: 404.2, line: 'The light is not for ships.', whisper: false },
+        { p: 0.34, freq: 404.4, line: "You weren't supposed to come this far.", whisper: false },
+        { p: 0.51, freq: 404.5, line: "I think the lighthouse is the thing we're looking for.", whisper: false },
+        { p: 0.68, freq: 404.7, line: "This station doesn't exist.", whisper: false },
+        { p: 0.84, freq: 404.9, line: 'The ocean is not outside.', whisper: true }
+      ];
+      let beat = 0;
+      for (let i = 0; i < broadcasts.length; i++) {
+        if (p >= broadcasts[i].p) beat = i;
+      }
+      if (beat !== this.lastRadioBeat) {
+        this.lastRadioBeat = beat;
+        const b = broadcasts[beat];
+        this.drawRadioDial(b.freq, b.whisper ? 'ANOMALY' : 'CARRIER LOCK');
+        this.setSubtitles(`FLOOR IV · ${b.freq.toFixed(1)} MHz`, `"${b.line}"`);
+        window.HorrorAudio?.playRadioVoiceTransmission(b.line, b.whisper);
+      }
+    }
+
+    // Scene 11: Progressive CRT Terminal Revelation
+    if (idx === 11) {
+      const steps = [
+        {
+          p: 0.00,
+          lines: ['SYSTEM RECOVERING...', '', 'SIGNAL: UNSTABLE']
+        },
+        {
+          p: 0.30,
+          lines: ['SYSTEM RECOVERING...', 'LOCATION: UNKNOWN', 'SIGNAL: UNSTABLE', '', 'STATUS: 404']
+        },
+        {
+          p: 0.60,
+          lines: ['404', 'THIS PLACE DOES NOT EXIST.', '', 'PAGE STATUS: NEVER EXISTED', 'VISITOR STATUS: UNEXPECTED']
+        }
+      ];
+      let tBeat = 0;
+      for (let i = 0; i < steps.length; i++) {
+        if (p >= steps[i].p) tBeat = i;
+      }
+      if (tBeat !== this.lastTerminalBeat) {
+        this.lastTerminalBeat = tBeat;
+        this.drawTerminalText(steps[tBeat].lines);
+      }
+    }
+  }
+
+  updateCameraAndCharacter(idx, p, dt) {
+    const ease = smoothstep(0, 1, p);
+    const pos = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    let targetFov = 50;
+
+    // Asymmetric injured limp cadence
+    let limpBob = 0;
     let limpRoll = 0;
     if (this.isLimping) {
-      this.limpCycle += dt * 5.2;
-      // Asymmetric limp: right leg injured
-      const phase = Math.sin(this.limpCycle);
-      limpOffset = Math.abs(phase) * 0.16;
-      limpRoll = phase * 0.045; // slight painful camera tilt
-      if (Math.sin(this.limpCycle) > 0.88) {
+      this.limpCycle += dt * 5.6;
+      const s = Math.sin(this.limpCycle);
+      // Heavy favor on injured leg -> sharp downward dip every second half-cycle
+      limpBob = Math.pow(Math.max(0, s), 1.6) * 0.16;
+      limpRoll = s * 0.04;
+      if (s > 0.92 && Math.sin(this.limpCycle - dt * 5.6) <= 0.92) {
         window.HorrorAudio?.playInjuredFootstep(idx >= 7 ? 'wood' : 'gravel');
       }
     }
 
     switch (idx) {
-      case 1: // The Eyes Open
-        {
-          // Starts on ground (y: 0.35), looking up at moon (y: 80, z: -100)
-          // Then pushes up with hands and stands to y: 1.7
-          const groundY = 0.35;
-          const standY = 1.7;
-          pos.set(0, THREE.MathUtils.lerp(groundY, standY, ease * ease), 10.0);
+      case 1: {
+        // Wake up on wet landing cove -> raise upright
+        const gY = getIslandElevation(0, 16.0);
+        const rise = smoothstep(0.32, 0.95, p);
+        pos.set(0, THREE.MathUtils.lerp(gY + 0.42, gY + 1.72, rise), 16.0);
 
-          // Eyelid blink in CSS
-          if (this.eyelidTop && this.eyelidBottom) {
-            const openAmount = Math.min(1.0, p * 2.2);
-            this.eyelidTop.style.transform = `translateY(${-openAmount * 100}%)`;
-            this.eyelidBottom.style.transform = `translateY(${openAmount * 100}%)`;
+        // Eyelid shutters double-blink -> wide open
+        if (this.eyelidTop && this.eyelidBottom) {
+          let openFrac = smoothstep(0.06, 0.25, p);
+          if (p > 0.26 && p < 0.36) {
+            openFrac *= 1.0 - Math.sin(((p - 0.26) / 0.1) * Math.PI) * 0.65;
+          } else if (p >= 0.36) {
+            openFrac = smoothstep(0.36, 0.55, p);
           }
-
-          // Camera rotates from looking at sky to horizon
-          const lookY = THREE.MathUtils.lerp(60.0, 1.8, ease);
-          const lookZ = THREE.MathUtils.lerp(-40.0, -80.0, ease);
-          look.set(0, lookY, lookZ);
-
-          // Animate hands reaching up to sky and then pushing up
-          if (this.armLeft && this.armRight) {
-            const handRise = Math.min(1.0, p * 1.6);
-            this.armLeft.position.set(-0.22, -0.36 + handRise * 0.22, -0.42);
-            this.armLeft.rotation.set(-0.7 + handRise * 0.45, 0.2, -0.2);
-            this.armRight.position.set(0.24, -0.44 + handRise * 0.15, -0.46);
-            this.armRight.rotation.set(-0.35 + handRise * 0.2, -0.2, 0.15);
-          }
-          break;
+          this.eyelidTop.style.transform = `translateY(${-openFrac * 100}%)`;
+          this.eyelidBottom.style.transform = `translateY(${openFrac * 100}%)`;
         }
 
-      case 2: // The Endless Ocean
-        {
-          // Fully standing, panning toward ocean waves & distant ships
-          pos.set(0, 1.7, 10.0);
-          const panX = THREE.MathUtils.lerp(0, 15.0, ease);
-          look.set(panX, 1.2, -180.0);
+        const lY = THREE.MathUtils.lerp(42.0, 2.2, ease);
+        const lZ = THREE.MathUtils.lerp(-40.0, -140.0, ease);
+        look.set(-2.0, lY, lZ);
 
-          // Hands resting lowered at bottom edge
-          if (this.armLeft && this.armRight) {
-            this.armLeft.position.set(-0.32, -0.46, -0.52);
-            this.armLeft.rotation.set(0, 0, 0);
-            this.armRight.position.set(0.32, -0.46, -0.52);
-            this.armRight.rotation.set(0, 0, 0);
-          }
-          break;
+        // Left arm trembles up into moon silhouette, then lowers as victim stands
+        if (this.armLeft && this.armRight) {
+          const raise = Math.sin(Math.min(1, p * 1.4) * Math.PI);
+          this.armLeft.position.set(-0.22, -0.34 + raise * 0.22, -0.4);
+          this.armLeft.rotation.set(-0.45 + raise * 0.35, 0.18, -0.14);
+          this.armRight.position.set(0.28, -0.44, -0.46);
+          this.armRight.rotation.set(0, 0, 0);
         }
+        break;
+      }
 
-      case 3: // The First Inscription on Boulder
-        {
-          // Camera steps toward boulder at (3.8, 0.4, 4.2)
-          pos.set(
-            THREE.MathUtils.lerp(0, 2.6, ease),
-            THREE.MathUtils.lerp(1.7, 1.1, ease),
-            THREE.MathUtils.lerp(10.0, 5.8, ease)
-          );
-          look.set(3.8, 0.5, 4.2);
+      case 2: {
+        // Survey endless waves & 4 drifting ghost galleons
+        const gY = getIslandElevation(0, 16.0);
+        pos.set(THREE.MathUtils.lerp(0, 1.2, ease), gY + 1.72, THREE.MathUtils.lerp(16.0, 14.0, ease));
+        look.set(THREE.MathUtils.lerp(-22, 16, ease), 1.6, -180.0);
+        targetFov = 54;
 
-          // Left hand reaches out onto the boulder under the blood inscription
-          if (this.armLeft && this.armRight) {
-            this.armLeft.position.set(-0.12, -0.22, -0.38);
-            this.armLeft.rotation.set(-0.25, 0.35, -0.15);
-            this.armRight.position.set(0.32, -0.46, -0.52);
-            this.armRight.rotation.set(0, 0, 0);
-          }
-          break;
+        if (this.armLeft && this.armRight) {
+          this.armLeft.position.set(-0.29, -0.44, -0.48);
+          this.armLeft.rotation.set(0, 0, 0);
+          this.armRight.position.set(0.29, -0.44, -0.48);
+          this.armRight.rotation.set(0, 0, 0);
         }
+        break;
+      }
 
-      case 4: // The Red-Eyed Shadow & Jump Scare
-        {
-          // Quick 180° turn toward creature at (-18, 1.8, 14) in the dense fog
-          pos.set(2.6, 1.7, 5.8);
-          const turnAngle = THREE.MathUtils.lerp(Math.PI, 0, ease);
-          look.set(
-            2.6 + Math.sin(turnAngle) * 20,
-            2.2,
-            5.8 + Math.cos(turnAngle) * 20
-          );
+      case 3: {
+        // Approach carved inscription basalt slab at (3.55, y, 9.5)
+        const startY = getIslandElevation(1.2, 14.0) + 1.72;
+        const endY = getIslandElevation(2.25, 11.45) + 1.18;
+        pos.set(
+          THREE.MathUtils.lerp(1.2, 2.25, ease),
+          THREE.MathUtils.lerp(startY, endY, ease),
+          THREE.MathUtils.lerp(14.0, 11.45, ease)
+        );
+        const targetY = getIslandElevation(3.55, 9.5) + 0.68;
+        look.set(3.32, targetY, 9.95);
+        targetFov = 46;
 
-          if (this.armLeft && this.armRight) {
-            this.armLeft.position.set(-0.26, -0.42, -0.5);
-            this.armRight.position.set(0.26, -0.42, -0.5);
-          }
+        // Bandaged left hand slowly reaches out next to inscription
+        if (this.armLeft && this.armRight) {
+          this.armLeft.position.set(-0.14, THREE.MathUtils.lerp(-0.4, -0.19, ease), THREE.MathUtils.lerp(-0.48, -0.35, ease));
+          this.armLeft.rotation.set(-0.22, 0.3, -0.1);
+        }
+        break;
+      }
 
-          // Jump scare trigger at p > 0.65
-          if (p > 0.65 && !this.jumpScareTriggered) {
+      case 4: {
+        // Whip turn 160° toward tall red-eyed creature at (-6.8, y, 20.5) + lunge shock
+        const baseY = getIslandElevation(2.25, 11.45) + 1.72;
+        pos.set(2.25, baseY, 11.45);
+        const cGround = getIslandElevation(-6.8, 20.5);
+        const lookStart = new THREE.Vector3(3.3, 1.5, 9.8);
+        const lookCreature = new THREE.Vector3(-6.8, cGround + 2.35, 20.5);
+        const whip = smoothstep(0.05, 0.36, p);
+        look.lerpVectors(lookStart, lookCreature, whip);
+        targetFov = THREE.MathUtils.lerp(48, 44, whip);
+
+        if (this.creatureGroup) {
+          if (p > 0.62 && !this.jumpScareTriggered) {
             this.jumpScareTriggered = true;
             window.HorrorAudio?.playCreatureJumpScare();
-            if (this.creatureGroup) {
-              this.creatureGroup.position.z -= 4.0; // Lurches violently forward!
-            }
           }
-          break;
-        }
-
-      case 5: // The Injured Run to Lighthouse
-        {
-          // Running up the coastal path toward the lighthouse on the cliff
-          pos.set(
-            THREE.MathUtils.lerp(2.8, 67.0, ease),
-            THREE.MathUtils.lerp(1.7, 26.5, ease) - limpOffset,
-            THREE.MathUtils.lerp(5.8, -1.2, ease)
-          );
-          // Camera looks up at the glowing summit lantern room and sweeping beam, lowering as we approach
-          const targetLookY = THREE.MathUtils.lerp(65.0, 28.0, ease);
-          look.set(70.0, targetLookY, -15.0);
-
-          // Running hand cadence
-          if (this.armLeft && this.armRight) {
-            this.armLeft.position.set(-0.25, -0.36 + Math.sin(this.limpCycle) * 0.08, -0.46);
-            this.armRight.position.set(0.25, -0.36 - Math.sin(this.limpCycle) * 0.08, -0.46);
+          if (p > 0.62) {
+            const lunge = smoothstep(0.62, 0.92, p);
+            this.creatureGroup.position.lerpVectors(
+              new THREE.Vector3(-6.8, cGround + 0.15, 20.5),
+              new THREE.Vector3(-1.5, getIslandElevation(-1.5, 15.2) + 0.15, 15.2),
+              lunge
+            );
+            this.shaderUniforms.uGlitch.value = Math.sin(lunge * Math.PI) * 0.48;
+            targetFov = 58;
+          } else {
+            this.shaderUniforms.uGlitch.value = 0;
           }
-          break;
         }
+        break;
+      }
 
-      case 6: // Lighthouse Exterior & Door Creak
-        {
-          // Approaching the entrance door at (70, 27.5, -2.8)
-          pos.set(70.0, 27.5, THREE.MathUtils.lerp(-0.8, -2.4, ease));
-          look.set(69.0, 28.0, -4.0); // Looking at inscription & door
+      case 5: {
+        // Injured limping run along ridge trail up to lighthouse plateau
+        this.shaderUniforms.uGlitch.value = 0;
+        const { x, z } = sampleTrailXZ(ease * 0.94);
+        const gY = getIslandElevation(x, z);
+        pos.set(x, gY + 1.72 - limpBob, z);
 
-          // Right hand reaches toward wooden door
-          if (this.armLeft && this.armRight) {
-            this.armRight.position.set(0.14, -0.2, -0.38);
-            this.armRight.rotation.set(-0.35, -0.2, 0.1);
-            this.armLeft.position.set(-0.32, -0.45, -0.52);
-          }
+        // Gaze lifts toward glowing rotating beacon then focuses on arched entrance portal
+        const lookTargetY = THREE.MathUtils.lerp(LH_Y + 48.0, LH_Y + 5.5, ease * ease);
+        look.set(LH_X, lookTargetY, LH_Z + 8.0);
+        targetFov = 54;
 
-          // Door slowly creaks open
-          const doorRot = THREE.MathUtils.lerp(0, -Math.PI * 0.58, ease);
-          if (this.doorPivot) this.doorPivot.rotation.y = doorRot;
-          break;
+        if (this.armLeft && this.armRight) {
+          const swing = Math.sin(this.limpCycle) * 0.085;
+          this.armLeft.position.set(-0.22, -0.3 + swing, -0.42);
+          this.armLeft.rotation.set(-0.25, 0.15, 0);
+          this.armRight.position.set(0.24, -0.34 - swing, -0.44);
+          this.armRight.rotation.set(-0.15, -0.1, 0);
         }
+        break;
+      }
 
-      case 7: // Floor 1: Entrance Hall
-        {
-          // Passing through door into dark hall
-          pos.set(
-            70.0,
-            26.0,
-            THREE.MathUtils.lerp(-3.5, -9.5, ease)
-          );
-          look.set(70.0, 26.5, -15.0);
+      case 6: {
+        // Outside Entrance Portal: wide shot of stone doorway, wall lantern, "STILL HERE?", door creaks open
+        const stopStart = sampleTrailXZ(0.94);
+        const cx = THREE.MathUtils.lerp(stopStart.x, LH_X - 0.3, ease);
+        const cz = THREE.MathUtils.lerp(LH_Z + 14.8, LH_Z + 11.2, ease);
+        pos.set(cx, LH_Y + 2.0, cz);
 
-          if (this.armLeft && this.armRight) {
-            this.armLeft.position.set(-0.3, -0.42, -0.5);
-            this.armRight.position.set(0.3, -0.42, -0.5);
-            this.armRight.rotation.set(0, 0, 0);
-          }
-          break;
+        // Gaze frames both blood carving on left jamb and glowing amber wall lantern before entering
+        const lookX = THREE.MathUtils.lerp(LH_X - 0.85, LH_X, smoothstep(0.55, 0.95, p));
+        look.set(lookX, LH_Y + 2.85, LH_Z + 8.8);
+        targetFov = 54;
+
+        if (this.doorPivot) {
+          this.doorPivot.rotation.y = smoothstep(0.28, 0.95, p) * (-Math.PI * 0.62);
         }
-
-      case 8: // Floor 2: Spiral Staircase
-        {
-          // Ascending spiral inside lighthouse shaft
-          const theta = THREE.MathUtils.lerp(0, Math.PI * 3.2, ease);
-          const y = THREE.MathUtils.lerp(26.0, 42.0, ease) - limpOffset;
-          pos.set(70.0 + Math.cos(theta) * 3.8, y, -15.0 + Math.sin(theta) * 3.8);
-          look.set(70.0, y + 4.5, -15.0);
-          break;
+        if (this.armRight && this.armLeft) {
+          const reach = smoothstep(0.2, 0.55, p);
+          this.armRight.position.set(0.18, -0.32 + reach * 0.16, -0.44 + reach * 0.12);
+          this.armRight.rotation.set(-0.35 * reach, -0.18 * reach, 0.1);
+          this.armLeft.position.set(-0.28, -0.42, -0.48);
         }
+        break;
+      }
 
-      case 9: // Floor 3: The Windows
-        {
-          // Approaching window overlooking ghost ships
-          pos.set(70.0, 52.0, THREE.MathUtils.lerp(-11.0, -21.5, ease));
-          look.set(74.0, 52.5, -27.0);
-          break;
+      case 7: {
+        // Pass through open doorway into Vaulted Entrance Hall
+        pos.set(
+          LH_X,
+          LH_Y + 1.85,
+          THREE.MathUtils.lerp(LH_Z + 11.0, LH_Z + 2.2, ease)
+        );
+        // Pan from salvaged desk (-1.6, -3.2) to illuminated far blood carving (0, -5.8)
+        look.set(
+          LH_X + THREE.MathUtils.lerp(-1.1, 0.0, ease),
+          LH_Y + THREE.MathUtils.lerp(1.6, 2.75, ease),
+          LH_Z - 5.8
+        );
+        targetFov = 52;
+
+        if (this.armRight && this.armLeft) {
+          this.armLeft.position.set(-0.28, -0.42, -0.48);
+          this.armRight.position.set(0.28, -0.42, -0.48);
+          this.armRight.rotation.set(0, 0, 0);
         }
+        break;
+      }
 
-      case 10: // Floor 4: Signal Room Transmissions
-        {
-          // Radio console
-          pos.set(70.0, 64.5, THREE.MathUtils.lerp(-13.0, -17.5, ease));
-          look.set(70.0, 64.5, -19.5);
-          break;
+      case 8: {
+        // Ascending central spiral staircase 2.5 turns (PI*0.5 -> PI*5.5) arriving cleanly on North (-Z) side!
+        const theta = THREE.MathUtils.lerp(Math.PI * 0.5, Math.PI * 5.5, ease);
+        const hLocal = THREE.MathUtils.lerp(2.2, 26.2, ease) - limpBob;
+        const rOrbit = 2.45;
+        pos.set(LH_X + Math.cos(theta) * rOrbit, LH_Y + hLocal, LH_Z + Math.sin(theta) * rOrbit);
+
+        const lookTheta = theta + 0.72;
+        look.set(LH_X + Math.cos(lookTheta) * 2.4, LH_Y + hLocal + 2.8, LH_Z + Math.sin(lookTheta) * 2.4);
+        targetFov = 52;
+        break;
+      }
+
+      case 9: {
+        // Floor III Window Gallery: starts past newel column (LH_Z - 2.45) with 100% unobstructed view of North Window & Ghost Ship!
+        pos.set(
+          LH_X,
+          LH_Y + 26.8,
+          THREE.MathUtils.lerp(LH_Z - 2.45, LH_Z - 5.4, ease)
+        );
+        // Pan from right stone carving ("THOSE SHIPS...") down through mullions onto crippled ghost galleon at (66, 4, -56)
+        look.set(
+          LH_X + THREE.MathUtils.lerp(2.0, 1.5, ease),
+          THREE.MathUtils.lerp(LH_Y + 27.4, 7.0, smoothstep(0.22, 0.85, p)),
+          THREE.MathUtils.lerp(LH_Z - 6.8, -56.0, smoothstep(0.2, 0.85, p))
+        );
+        targetFov = 48;
+        break;
+      }
+
+      case 10: {
+        // Floor IV Signal Room: directly facing radio rack unobstructed on North (-Z) side
+        pos.set(
+          LH_X,
+          LH_Y + 33.8,
+          THREE.MathUtils.lerp(LH_Z - 1.15, LH_Z - 1.75, ease)
+        );
+        look.set(
+          LH_X + Math.sin(p * Math.PI * 2) * 0.35,
+          LH_Y + 33.55,
+          LH_Z - 3.6
+        );
+        targetFov = 44;
+        break;
+      }
+
+      case 11: {
+        // Floor V Lantern Dome & CRT Terminal
+        const stand = smoothstep(0, 0.35, p);
+        pos.set(
+          LH_X,
+          LH_Y + THREE.MathUtils.lerp(45.5, 47.0, stand),
+          THREE.MathUtils.lerp(LH_Z + 1.5, LH_Z - 0.55, ease)
+        );
+        // Look up at giant Fresnel lens ring then down at CRT phosphor screen (-1.94)
+        const glanceLens = Math.sin(Math.min(1, p * 2.1) * Math.PI) * 3.8;
+        look.set(LH_X, LH_Y + 46.94 + glanceLens, LH_Z - 2.2);
+        targetFov = THREE.MathUtils.lerp(48, 38, smoothstep(0.35, 1.0, p));
+
+        if (p > 0.65) {
+          this.shaderUniforms.uGlitch.value = (p - 0.65) * 0.85;
         }
+        break;
+      }
 
-      case 11: // Floor 5: Lantern Room & Terminal
-        {
-          // Reaching top glass chamber & approaching CRT terminal
-          pos.set(70.0, 77.0, THREE.MathUtils.lerp(-12.0, -14.0, ease));
-          look.set(70.0, 77.2, -15.0);
-          break;
+      case 12: {
+        // Final Void Dissolution: glide back out through dissolving tower into broken monochrome web fragments
+        pos.set(
+          LH_X,
+          LH_Y + 47.0,
+          THREE.MathUtils.lerp(LH_Z - 0.55, LH_Z + 14.0, ease)
+        );
+        look.set(LH_X, LH_Y + 46.9, LH_Z - 3.5);
+        targetFov = THREE.MathUtils.lerp(38, 56, ease);
+
+        this.voidProgress = p;
+        this.shaderUniforms.uVoidFactor.value = smoothstep(0.05, 0.55, p);
+        this.shaderUniforms.uGlitch.value = Math.max(0, Math.sin(p * Math.PI * 3.0) * (1.0 - p * 0.4) * 0.85);
+
+        if (this.scene.fog) {
+          this.scene.fog.density = THREE.MathUtils.lerp(0.0085, 0.0004, smoothstep(0, 0.4, p));
         }
-
-      case 12: // Final Revelation & Void Dissolution
-        {
-          // Gliding backwards into the infinite void
-          pos.set(70.0, 77.2, THREE.MathUtils.lerp(-14.0, 15.0, ease));
-          look.set(70.0, 77.2, -15.0);
-
-          if (p > 0.6) {
-            if (this.voidEnding) this.voidEnding.classList.add('is-active');
-            if (this.blackoutOverlay) this.blackoutOverlay.style.opacity = `${Math.min(1.0, (p - 0.6) * 2.5)}`;
-          }
-          break;
+        if (p > 0.2 && this.glitchOverlay) this.glitchOverlay.classList.add('is-active');
+        if (p > 0.52 && this.voidEnding) this.voidEnding.classList.add('is-active');
+        if (p > 0.86 && this.blackoutOverlay) {
+          this.blackoutOverlay.style.opacity = `${Math.min(1.0, (p - 0.86) * 7.0)}`;
         }
+        break;
+      }
     }
 
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
 
-    // Apply limp roll
-    if (this.isLimping) {
-      this.camera.rotation.z += limpRoll;
+    if (this.isLimping) this.camera.rotation.z += limpRoll;
+
+    if (!this.reducedMotion) {
+      const breathSway = this.isLimping ? 0.032 : 0.014;
+      this.camera.position.x += Math.sin(this.elapsedTime * 2.1) * breathSway;
+      this.camera.position.y += Math.cos(this.elapsedTime * 1.7) * (breathSway * 0.8);
     }
 
-    // Subtle handheld breathing camera sway
-    if (!this.reducedMotion) {
-      this.camera.position.x += Math.sin(this.elapsedTime * 2.2) * 0.025;
-      this.camera.position.y += Math.cos(this.elapsedTime * 1.8) * 0.02;
-    }
+    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.5));
+    this.camera.updateProjectionMatrix();
   }
 
   startVoidDissolution() {
     this.voidDissolving = true;
+    this.voidProgress = 0;
     window.HorrorAudio?.playVoidStinger();
 
-    // Beacon dies
     if (this.beaconSpot) this.beaconSpot.intensity = 0;
-    if (this.beaconVolumetricCone) this.beaconVolumetricCone.material.opacity = 0;
+    if (this.beaconBeamMat) this.beaconBeamMat.uniforms.uIntensity.value = 0;
 
-    // Glitch overlay activation
-    if (this.glitchOverlay) this.glitchOverlay.classList.add('is-active');
-
-    // Terminal revelation message
     this.drawTerminalText([
       '"YOU THOUGHT YOU WERE',
       ' LOOKING FOR A PLACE."',
       '',
-      '"BUT THIS PLACE WAS',
-      ' NEVER THERE."',
+      '"BUT THIS PLACE WAS NEVER THERE."',
       '',
       '"THE LIGHTHOUSE IS THE ERROR."',
       '',
@@ -1573,102 +2237,166 @@ class PhotorealisticHorrorCinematic {
     ]);
   }
 
-  resetVoid() {
+  resetWorldState() {
     this.voidDissolving = false;
+    this.voidProgress = 0;
     this.jumpScareTriggered = false;
-    if (this.creatureGroup) this.creatureGroup.position.set(-18, 1.8, 14);
+    this.lastRadioBeat = -1;
+    this.lastTerminalBeat = -1;
+    this.shaderUniforms.uVoidFactor.value = 0;
+    this.shaderUniforms.uGlitch.value = 0;
+
+    if (this.scene.fog) this.scene.fog.density = 0.0085;
+    if (this.worldGroup) this.worldGroup.position.y = 0;
+    if (this.oceanMesh) this.oceanMesh.position.y = -0.15;
+    if (this.islandMesh) this.islandMesh.position.y = 0;
+    if (this.beaconSpot) this.beaconSpot.intensity = 42.0;
+    if (this.beaconBeamMat) this.beaconBeamMat.uniforms.uIntensity.value = 0.65;
+    if (this.doorPivot) this.doorPivot.rotation.y = 0;
+    if (this.creatureGroup) {
+      const cy = getIslandElevation(-6.8, 20.5);
+      this.creatureGroup.position.set(-6.8, cy + 0.15, 20.5);
+    }
     if (this.glitchOverlay) this.glitchOverlay.classList.remove('is-active');
     if (this.voidEnding) this.voidEnding.classList.remove('is-active');
     if (this.blackoutOverlay) this.blackoutOverlay.style.opacity = '0';
-    if (this.oceanMesh) this.oceanMesh.scale.set(1, 1, 1);
-    if (this.beaconSpot) this.beaconSpot.intensity = 28.0;
-    if (this.beaconVolumetricCone) this.beaconVolumetricCone.material.opacity = 0.32;
-    if (this.doorPivot) this.doorPivot.rotation.y = 0;
+    this.voidFragments.forEach(({ mesh }) => { mesh.material.opacity = 0; });
   }
+
+  // ── MAIN ANIMATION LOOP ──────────────────────────────────
 
   animate() {
     requestAnimationFrame(this.animate);
 
-    const dt = this.clock.getDelta();
-    const time = this.clock.getElapsedTime();
+    const dt = Math.min(0.05, this.clock.getDelta());
+    const t = this.clock.elapsedTime;
+    this.shaderUniforms.uTime.value = t;
 
-    // 1. Update 12-scene timeline
+    // 1. Update Story Timeline
     this.updateCinematicTimeline(dt);
 
-    // 2. Animate Gerstner Ocean Waves & Normal Shimmer
-    if (this.oceanMesh && !this.voidDissolving) {
-      const pos = this.oceanMesh.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        const w1 = Math.sin(x * 0.032 + z * 0.015 + time * 1.5) * 1.4;
-        const w2 = Math.cos(x * 0.018 - z * 0.038 + time * 1.2) * 1.2;
-        const w3 = Math.sin((x + z) * 0.055 + time * 2.0) * 0.45;
-        pos.setY(i, this.oceanBaseY[i] + w1 + w2 + w3);
-      }
-      this.oceanMesh.geometry.computeVertexNormals();
-      this.oceanMesh.geometry.attributes.position.needsUpdate = true;
+    // 2. Scroll GPU ocean surface normal ripples
+    if (this.oceanNormals && !this.voidDissolving) {
+      this.oceanNormals.offset.set((t * 0.022) % 1, (t * 0.015) % 1);
+    }
 
-      if (this.oceanNormals) {
-        this.oceanNormals.offset.x = (time * 0.025) % 1;
-        this.oceanNormals.offset.y = (time * 0.018) % 1;
+    // 3. Rock Ghost Ships gently in swells (unless Scene 12 freeze)
+    if (!this.voidDissolving) {
+      this.ghostShips.forEach(({ mesh, baseY, phase }) => {
+        mesh.position.y = baseY + Math.sin(t * 0.8 + phase) * 0.42;
+        mesh.rotation.z = Math.sin(t * 0.6 + phase) * 0.032;
+        mesh.rotation.x = Math.cos(t * 0.5 + phase) * 0.022;
+      });
+    }
+
+    // 4. Lightning Flash Controller (only outdoors / windows)
+    if (!this.voidDissolving && this.currentSceneIndex <= 9) {
+      if (t > this.nextLightningTime) {
+        this.lightningTimer = 0.35;
+        this.nextLightningTime = t + 7.5 + Math.random() * 11.0;
+        window.HorrorAudio?.playThunderCrack();
+      }
+      if (this.lightningTimer > 0) {
+        this.lightningTimer -= dt;
+        const flash = (Math.random() > 0.35 ? 1.0 : 0.25) * Math.max(0, this.lightningTimer / 0.35);
+        this.shaderUniforms.uLightning.value = flash;
+        if (this.lightningLight) this.lightningLight.intensity = flash * 5.0;
+      } else {
+        this.shaderUniforms.uLightning.value = 0;
+        if (this.lightningLight) this.lightningLight.intensity = 0;
       }
     }
 
-    // 3. Rotate Lighthouse Beacon
+    // 5. Rotate Fresnel Beacon & Volumetric Shaft
     if (this.beaconGroup && !this.voidDissolving) {
-      this.beaconGroup.rotation.y = time * 1.1;
+      this.beaconGroup.rotation.y = t * 0.95;
     }
 
-    // 4. Update Oscilloscope Trace in Signal Room
-    if (this.currentSceneIndex === 10) {
-      this.drawOscilloscopeWave(time);
+    // 6. Rain Streaks (hide when enclosed inside Entrance / Staircase / Signal rooms)
+    if (this.rainLines) {
+      const inside = [7, 8, 10, 11].includes(this.currentSceneIndex) || this.voidDissolving;
+      this.rainLines.visible = !inside;
+      if (!inside) {
+        const pos = this.rainLines.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i += 2) {
+          let y1 = pos.getY(i) - dt * 52.0;
+          let y2 = pos.getY(i + 1) - dt * 52.0;
+          if (y1 < -2) {
+            const top = 90 + Math.random() * 15;
+            y1 = top;
+            y2 = top - 1.55;
+          }
+          pos.setY(i, y1);
+          pos.setY(i + 1, y2);
+        }
+        pos.needsUpdate = true;
+      }
     }
 
-    // 5. Flicker Lights
-    this.flickerLights.forEach(({ light, base, speed }) => {
-      light.intensity = Math.max(0, base + Math.sin(time * speed) * 0.2 + (Math.random() - 0.5) * 0.3);
+    // 7. Mist Sprites Drift
+    this.mistSprites.forEach(({ sprite, baseX, speed }) => {
+      sprite.position.x = baseX + Math.sin(t * speed * 0.4) * 4.5;
+      sprite.material.opacity = this.voidDissolving ? Math.max(0, 0.26 * (1 - this.voidProgress * 2.5)) : 0.26;
     });
 
-    // 6. Rain particles
-    if (this.rainParticles) {
-      const pos = this.rainParticles.geometry.attributes.position;
-      for (let i = 1; i < pos.count * 3; i += 3) {
-        pos.array[i] -= 2.2;
-        if (pos.array[i] < 0) pos.array[i] = 120;
-      }
-      this.rainParticles.geometry.attributes.position.needsUpdate = true;
-    }
-
-    // 7. Void Dissolution Animation
-    if (this.voidDissolving) {
-      this.voidFragments.forEach(({ mesh, rot, speed }) => {
-        mesh.rotation.x += rot.x;
-        mesh.rotation.y += rot.y;
-        mesh.position.y += speed;
-        mesh.material.opacity = Math.min(0.65, mesh.material.opacity + 0.008);
+    // 8. Interior Clutter & Signal Animations
+    if (this.compassNeedle) this.compassNeedle.rotation.y = Math.sin(t * 2.4) * 0.9 + Math.cos(t * 7.1) * 0.25;
+    if (this.currentSceneIndex === 7) {
+      this.waterDrops.forEach(d => {
+        d.mesh.position.y -= d.speed * dt;
+        if (d.mesh.position.y < 0.2) d.mesh.position.y = 7.2;
       });
-      if (this.oceanMesh) {
-        this.oceanMesh.scale.x = Math.max(0, this.oceanMesh.scale.x - dt * 0.12);
-        this.oceanMesh.scale.z = Math.max(0, this.oceanMesh.scale.z - dt * 0.12);
-      }
+    }
+    if (this.currentSceneIndex === 10) {
+      this.drawOscilloscopeWave(t);
+      this.reelMeshes.forEach(r => { r.rotation.y += dt * 1.4; });
     }
 
-    // 8. Render
-    this.renderer.render(this.scene, this.camera);
+    // 9. Flickering Lantern Lights
+    this.flickerLights.forEach(({ light, base, speed }) => {
+      light.intensity = Math.max(0, base + Math.sin(t * speed) * 0.35 + (Math.random() - 0.5) * 0.3);
+    });
+
+    // 10. Scene 12 Void Dissolution & Monochrome Broken Web Fragments
+    if (this.voidDissolving) {
+      const sinkRate = dt * 18.0 * smoothstep(0.15, 0.85, this.voidProgress);
+      if (this.oceanMesh) this.oceanMesh.position.y -= sinkRate;
+      if (this.islandMesh) this.islandMesh.position.y -= sinkRate * 0.7;
+
+      const fragOpacity = smoothstep(0.12, 0.6, this.voidProgress) * 0.48;
+      this.voidFragments.forEach(({ mesh, rotSpeed, floatSpeed }) => {
+        mesh.rotation.x += rotSpeed.x;
+        mesh.rotation.y += rotSpeed.y;
+        mesh.position.y += floatSpeed * dt;
+        mesh.material.opacity = fragOpacity;
+      });
+    }
+
+    // 11. Render through Post-Processing Composer
+    if (this.horrorPass) {
+      this.horrorPass.uniforms.uTime.value = t;
+      this.horrorPass.uniforms.uGlitch.value = this.shaderUniforms.uGlitch.value;
+    }
+    if (this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   onResize() {
     if (!this.camera || !this.renderer) return;
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(w, h);
+    if (this.composer) this.composer.setSize(w, h);
   }
 }
 
-// Instantiate on DOM ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => new PhotorealisticHorrorCinematic());
+  document.addEventListener('DOMContentLoaded', () => new LastLighthouseCinematic());
 } else {
-  new PhotorealisticHorrorCinematic();
+  new LastLighthouseCinematic();
 }

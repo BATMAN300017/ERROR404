@@ -1712,6 +1712,15 @@ html, body {
   -webkit-user-select: none;
 }
 
+/* Suppress legacy 2D interactive HUD, choices & canvases completely behind automatic 3D cinema */
+.cinematic-film ~ .hud,
+.cinematic-film ~ .stage,
+.cinematic-film ~ .discovery-modal,
+.cinematic-film ~ .transition-overlay {
+  display: none !important;
+  pointer-events: none !important;
+}
+
 #webglCanvas {
   position: absolute;
   inset: 0;

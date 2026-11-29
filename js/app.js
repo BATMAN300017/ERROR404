@@ -196,6 +196,10 @@
 
   function boot() {
     console.log('[The Last Lighthouse] Initializing interactive narrative experience...');
+    if (document.getElementById('cinematicFilm')) {
+      // Automatic 3D spectator cinema mode active: suppress legacy 2D canvas & interactive gameplay loops.
+      return;
+    }
     try {
       bindEvents();
       subscribeState();
