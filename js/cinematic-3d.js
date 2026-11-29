@@ -1,21 +1,20 @@
 /**
  * cinematic-3d.js — Photorealistic First-Person 3D Psychological Horror Cinematic
  *
- * Recreates the complete 12-scene sequence from the storyboard:
- *  - Scene 01: The Eyes Open (Ground view, stormy sky, moon, animated hands, standing up)
- *  - Scene 02: The Endless Ocean (Moving waves, moonlight reflection, ghost ships in fog)
- *  - Scene 03: The First Inscription ("YOU SHOULD NOT HAVE COME HERE.")
- *  - Scene 04: The Red-Eyed Shadow (180° turn, towering silhouette, glowing red eyes, jump scare)
- *  - Scene 05: The Injured Run (Uneven limping footsteps, camera shake, breath, lighthouse looming)
- *  - Scene 06: The Lighthouse Exterior ("IT KNOWS YOU ARE HERE.", rotating beacon, door creak)
- *  - Scene 07: The Entrance Hall (Decayed interior, water dripping, "SOME THINGS SHOULD REMAIN LOST.")
- *  - Scene 08: The Staircase (Endless spiral climb, "THE STAIRS WERE SHORTER BEFORE.")
- *  - Scene 09: The Windows (Ghost ships close outside, "THOSE SHIPS NEVER REACHED THE SHORE.")
- *  - Scene 10: The Signal Room (Vacuum tubes, radio broadcasts: 5 transmissions + whisper)
- *  - Scene 11: The Lantern Room (Fresnel lens, "IF YOU MADE IT THIS FAR...", CRT terminal)
- *  - Scene 12: The Final Revelation (Lighthouse stops, ocean vanishes into void, "YOU WERE NEVER MEANT TO EXIST HERE.")
- *
- * 100% automated spectator cinematic. No user input.
+ * Implements a high-quality browser-based 3D horror film experience using Three.js:
+ *  - 100% automated spectator cinematic. No WASD, mouse, keyboard, or gameplay.
+ *  - Scene 01: The Eyes Open (Eyelid blink, stormy sky, moon, animated hands, standing up)
+ *  - Scene 02: The Endless Ocean (Gerstner waves, normal map ripples, moonlight reflection, 4 ghost galleons)
+ *  - Scene 03: The First Inscription (Boulder on shore: "YOU SHOULD NOT HAVE COME HERE.")
+ *  - Scene 04: The Red-Eyed Shadow (180° turn into fog, gaunt nightmare silhouette, glowing eyes, jump scare)
+ *  - Scene 05: The Injured Run (Asymmetrical limping head-bob, labored breathing, looming lighthouse on cliff)
+ *  - Scene 06: The Lighthouse Exterior ("IT KNOWS YOU ARE HERE.", antique wall lantern, door creak)
+ *  - Scene 07: The Entrance Hall (Vaulted ceiling, water drips, "SOME THINGS SHOULD REMAIN LOST.")
+ *  - Scene 08: The Staircase (Endless spiral climb, iron newel, "THE STAIRS WERE SHORTER BEFORE.")
+ *  - Scene 09: The Windows (Arched stone embrasure, ghost ship outside, "THOSE SHIPS NEVER REACHED THE SHORE.")
+ *  - Scene 10: The Signal Room (Oscilloscope sine trace, glowing vacuum tubes, 5 sequential transmissions + whisper)
+ *  - Scene 11: The Lantern Room (Rotating Fresnel lens drum, sweeping beacon, CRT terminal diagnostics)
+ *  - Scene 12: The Final Revelation (Lighthouse stops, ocean vanishes into void fragments, chromatic glitch)
  */
 
 import * as THREE from '/js/vendor/three.module.js';
@@ -30,6 +29,9 @@ class PhotorealisticHorrorCinematic {
     this.glitchOverlay = document.getElementById('glitchOverlay');
     this.blackoutOverlay = document.getElementById('blackoutOverlay');
     this.voidEnding = document.getElementById('voidEnding');
+    this.cinematicLoader = document.getElementById('cinematicLoader');
+    this.loaderFill = document.getElementById('loaderFill');
+    this.webglFallback = document.getElementById('webglFallback');
 
     this.scene = null;
     this.camera = null;
@@ -39,14 +41,15 @@ class PhotorealisticHorrorCinematic {
     this.clock = new THREE.Clock();
     this.elapsedTime = 0;
     this.currentSceneIndex = 1;
-    this.totalDuration = 118; // 118 seconds total cinematic
+    this.totalDuration = 118; // 118 seconds total cinematic loop
 
-    // 3D Objects
+    // 3D Objects & Materials
     this.firstPersonHands = null;
-    this.handLeft = null;
-    this.handRight = null;
+    this.armLeft = null;
+    this.armRight = null;
     this.oceanMesh = null;
     this.oceanBaseY = null;
+    this.oceanNormals = null;
     this.ghostShips = [];
     this.creatureGroup = null;
     this.creatureEyes = [];
@@ -58,6 +61,9 @@ class PhotorealisticHorrorCinematic {
     this.terminalCanvas = null;
     this.terminalCtx = null;
     this.terminalTexture = null;
+    this.oscCanvas = null;
+    this.oscCtx = null;
+    this.oscTexture = null;
     this.rainParticles = null;
     this.voidFragments = [];
     this.flickerLights = [];
@@ -70,14 +76,46 @@ class PhotorealisticHorrorCinematic {
 
     this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    // Check WebGL Support
+    if (!this.checkWebGLSupport()) {
+      if (this.webglFallback) this.webglFallback.style.display = 'flex';
+      if (this.cinematicLoader) this.cinematicLoader.style.display = 'none';
+      return;
+    }
+
     this.init();
   }
 
+  checkWebGLSupport() {
+    try {
+      const c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch {
+      return false;
+    }
+  }
+
+  setLoadingProgress(p) {
+    if (this.loaderFill) {
+      this.loaderFill.style.width = `${Math.min(100, Math.max(0, p))}%`;
+    }
+  }
+
+  hideLoader() {
+    setTimeout(() => {
+      if (this.cinematicLoader) {
+        this.cinematicLoader.classList.add('is-loaded');
+      }
+    }, 400);
+  }
+
   init() {
+    this.setLoadingProgress(10);
+
     // 1. Scene setup
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x040810);
-    this.scene.fog = new THREE.FogExp2(0x060c18, 0.015);
+    this.scene.fog = new THREE.FogExp2(0x060c18, 0.0032);
 
     // 2. Camera setup
     const aspect = window.innerWidth / window.innerHeight;
@@ -100,19 +138,28 @@ class PhotorealisticHorrorCinematic {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 1.15;
+
+    this.setLoadingProgress(25);
 
     // 4. Construct Photorealistic Environment
     this.buildSkyAndMoon();
     this.buildLighting();
+    this.setLoadingProgress(45);
+
     this.buildOcean();
     this.buildRockyBeachAndCliff();
+    this.setLoadingProgress(65);
+
     this.buildGhostShips();
     this.buildShadowCreature();
     this.buildLighthouseStructure();
+    this.setLoadingProgress(85);
+
     this.buildInteriorChambers();
     this.buildFirstPersonHands();
     this.buildAtmosphere();
+    this.setLoadingProgress(100);
 
     // 5. Setup Events
     window.addEventListener('resize', () => this.onResize());
@@ -122,6 +169,8 @@ class PhotorealisticHorrorCinematic {
         this.updateSoundButtonUI(soundOn);
       });
     }
+
+    this.hideLoader();
 
     // 6. Begin Cinematic Loop
     this.animate = this.animate.bind(this);
@@ -212,7 +261,7 @@ class PhotorealisticHorrorCinematic {
     this.scene.add(ambient);
 
     // Directional moonlight (casting dramatic shadows toward horizon)
-    this.moonLight = new THREE.DirectionalLight(0xa5cbef, 2.4);
+    this.moonLight = new THREE.DirectionalLight(0xa5cbef, 2.6);
     this.moonLight.position.set(0, 210, -320);
     this.moonLight.castShadow = true;
     this.moonLight.shadow.mapSize.width = 1024;
@@ -240,6 +289,32 @@ class PhotorealisticHorrorCinematic {
   }
 
   buildOcean() {
+    // Procedural wave normal map generator for surface micro-chop & specular shimmer
+    const normCanvas = document.createElement('canvas');
+    normCanvas.width = 256;
+    normCanvas.height = 256;
+    const nctx = normCanvas.getContext('2d');
+    const nImg = nctx.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const u = (x / 256) * Math.PI * 4;
+        const v = (y / 256) * Math.PI * 4;
+        const dx = (Math.cos(u) + Math.cos(u * 2.3 + v)) * 0.25;
+        const dy = (Math.sin(v) + Math.sin(v * 2.1 + u)) * 0.25;
+        const idx = (y * 256 + x) * 4;
+        nImg.data[idx] = Math.floor((dx + 0.5) * 255);
+        nImg.data[idx + 1] = Math.floor((dy + 0.5) * 255);
+        nImg.data[idx + 2] = 255;
+        nImg.data[idx + 3] = 255;
+      }
+    }
+    nctx.putImageData(nImg, 0, 0);
+
+    this.oceanNormals = new THREE.CanvasTexture(normCanvas);
+    this.oceanNormals.wrapS = THREE.RepeatWrapping;
+    this.oceanNormals.wrapT = THREE.RepeatWrapping;
+    this.oceanNormals.repeat.set(18, 18);
+
     const oceanGeo = new THREE.PlaneGeometry(800, 800, 90, 90);
     oceanGeo.rotateX(-Math.PI / 2);
 
@@ -250,9 +325,11 @@ class PhotorealisticHorrorCinematic {
     }
 
     const oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x071524,
-      roughness: 0.12,
-      metalness: 0.75,
+      color: 0x051322,
+      roughness: 0.08,
+      metalness: 0.85,
+      normalMap: this.oceanNormals,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       flatShading: false
     });
 
@@ -262,13 +339,30 @@ class PhotorealisticHorrorCinematic {
     this.scene.add(this.oceanMesh);
   }
 
+  createDetailedRock(rx, ry, rz, seed = 1) {
+    // Procedural organic rock generator using perturbed icosahedron geometry
+    const geo = new THREE.IcosahedronGeometry(1.0, 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const noise = 1.0 + 0.24 * Math.sin(x * 3.5 + seed) * Math.cos(y * 3.2 + seed) + 0.16 * Math.cos(z * 4.5 + seed * 2.1);
+      // Flatten bottom slightly for natural ground placement
+      const flatY = y < -0.2 ? y * 0.75 : y;
+      pos.setXYZ(i, x * rx * noise, flatY * ry * noise, z * rz * noise);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   buildRockyBeachAndCliff() {
     this.beachGroup = new THREE.Group();
 
     // Dark wet glistening coastal stone material
     const wetRockMat = new THREE.MeshStandardMaterial({
-      color: 0x111822,
-      roughness: 0.32,
+      color: 0x0e1620,
+      roughness: 0.28,
       metalness: 0.2,
       flatShading: true
     });
@@ -281,11 +375,31 @@ class PhotorealisticHorrorCinematic {
     beach.receiveShadow = true;
     this.beachGroup.add(beach);
 
+    // Clustered procedural coastal rocks along shoreline
+    const rockCoords = [
+      [-12, 0.2, 8, 1.8, 1.2, 1.6, 2],
+      [-8, 0.3, 5, 2.2, 1.4, 2.0, 4],
+      [-16, 0.1, 14, 2.6, 1.8, 2.4, 7],
+      [-4, 0.1, 3, 1.4, 0.9, 1.3, 11],
+      [8, 0.2, 6, 2.0, 1.3, 1.8, 13],
+      [14, 0.4, 9, 2.8, 1.6, 2.2, 17],
+      [18, 0.2, 13, 2.4, 1.5, 2.5, 21],
+      [-22, 0.3, 16, 3.2, 2.0, 3.0, 29]
+    ];
+    rockCoords.forEach(([x, y, z, rx, ry, rz, s]) => {
+      const rGeo = this.createDetailedRock(rx, ry, rz, s);
+      const rMesh = new THREE.Mesh(rGeo, wetRockMat);
+      rMesh.position.set(x, y, z);
+      rMesh.castShadow = true;
+      rMesh.receiveShadow = true;
+      this.beachGroup.add(rMesh);
+    });
+
     // The First Inscription Boulder (Scene 03 - placed on the right shore)
-    const boulderGeo = new THREE.DodecahedronGeometry(1.1, 1);
+    const boulderGeo = this.createDetailedRock(1.8, 1.3, 1.6, 42);
     const boulder = new THREE.Mesh(boulderGeo, wetRockMat);
     boulder.position.set(3.8, 0.4, 4.2);
-    boulder.rotation.set(0.25, -0.35, 0.15);
+    boulder.rotation.set(0.15, -0.3, 0.1);
     boulder.castShadow = true;
     boulder.receiveShadow = true;
     this.beachGroup.add(boulder);
@@ -295,7 +409,7 @@ class PhotorealisticHorrorCinematic {
     inscrCanvas.width = 512;
     inscrCanvas.height = 256;
     const ctx = inscrCanvas.getContext('2d');
-    ctx.fillStyle = '#111822';
+    ctx.fillStyle = '#0e1620';
     ctx.fillRect(0, 0, 512, 256);
     ctx.font = 'bold 34px "Cormorant Garamond", serif';
     ctx.fillStyle = '#cc1e1e';
@@ -337,42 +451,81 @@ class PhotorealisticHorrorCinematic {
       color: 0x5a6d80,
       roughness: 0.95,
       transparent: true,
-      opacity: 0.65
+      opacity: 0.65,
+      side: THREE.DoubleSide
     });
 
-    // Helper to build a three-masted ghost ship with flickering lantern
+    // Helper to build a detailed 18th-century three-masted ghost galleon
     const createShip = (x, y, z, scale, rotY) => {
       const ship = new THREE.Group();
       ship.position.set(x, y, z);
       ship.scale.set(scale, scale, scale);
       ship.rotation.y = rotY;
 
-      // Hull
-      const hullGeo = new THREE.BoxGeometry(14, 5, 42);
-      const hull = new THREE.Mesh(hullGeo, woodMat);
-      hull.position.y = 2.5;
-      ship.add(hull);
+      // 1. Curved carved wooden hull with raised forecastle & multi-tier sterncastle
+      const hullGroup = new THREE.Group();
+      const mainHull = new THREE.Mesh(new THREE.BoxGeometry(13, 5.5, 38), woodMat);
+      mainHull.position.y = 2.5;
+      hullGroup.add(mainHull);
 
-      // 3 Masts & Sails
-      [-12, 0, 12].forEach(mastZ => {
-        const mastGeo = new THREE.CylinderGeometry(0.35, 0.5, 32, 8);
-        const mast = new THREE.Mesh(mastGeo, woodMat);
-        mast.position.set(0, 18, mastZ);
+      // Raised forecastle (front)
+      const fcastle = new THREE.Mesh(new THREE.BoxGeometry(11, 3.2, 12), woodMat);
+      fcastle.position.set(0, 5.5, 14);
+      hullGroup.add(fcastle);
+
+      // Raised sterncastle (back)
+      const stern = new THREE.Mesh(new THREE.BoxGeometry(12, 4.8, 14), woodMat);
+      stern.position.set(0, 6.2, -13);
+      hullGroup.add(stern);
+
+      // Angled bowsprit spar
+      const bsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 16, 6), woodMat);
+      bsprit.rotation.x = Math.PI / 3.2;
+      bsprit.position.set(0, 7.5, 23);
+      hullGroup.add(bsprit);
+
+      ship.add(hullGroup);
+
+      // 2. Three Stepped Masts with Crow's Nests & Billowing Curved Sails
+      const mastData = [
+        { z: 12, h: 30, rad: 0.45 }, // Foremast
+        { z: 0,  h: 36, rad: 0.52 }, // Mainmast (tallest)
+        { z: -12, h: 28, rad: 0.42 } // Mizzenmast
+      ];
+
+      mastData.forEach(({ z: mz, h: mh, rad: mr }) => {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.65, mr, mh, 8), woodMat);
+        mast.position.set(0, mh * 0.5 + 3, mz);
         ship.add(mast);
 
-        // 3 tiers of square sails per mast
-        [12, 20, 26].forEach((sailY, tier) => {
-          const w = 11 - tier * 2;
-          const sailGeo = new THREE.PlaneGeometry(w, 5.5);
+        // Crow's nest platform
+        const cnest = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.6, 1.2, 10), woodMat);
+        cnest.position.set(0, mh * 0.68 + 3, mz);
+        ship.add(cnest);
+
+        // 3 tiers of yards and billowing sails
+        [0.45, 0.68, 0.88].forEach((relY, tier) => {
+          const sy = mh * relY + 3;
+          const w = 12 - tier * 2.4;
+
+          // Cross-yard
+          const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, w + 1.5, 6), woodMat);
+          yard.rotation.z = Math.PI / 2;
+          yard.position.set(0, sy + 2.2, mz);
+          ship.add(yard);
+
+          // Curved billowing sail (curved cylinder segment)
+          const sailGeo = new THREE.CylinderGeometry(w * 0.7, w * 0.7, 4.8, 10, 1, true, -Math.PI * 0.35, Math.PI * 0.7);
+          sailGeo.rotateY(Math.PI / 2);
           const sail = new THREE.Mesh(sailGeo, sailMat);
-          sail.position.set(0, sailY, mastZ + 0.3);
+          sail.position.set(0, sy, mz + 0.4);
           ship.add(sail);
         });
       });
 
-      // Amber ghost lantern
+      // 3. Amber ghost lantern on sterncastle
       const lantern = new THREE.PointLight(0xffa834, 2.6, 50, 1.4);
-      lantern.position.set(0, 14, 18);
+      lantern.position.set(0, 10, -20);
       ship.add(lantern);
       this.flickerLights.push({ light: lantern, base: 2.6, speed: 5.5 });
 
@@ -393,9 +546,9 @@ class PhotorealisticHorrorCinematic {
   }
 
   buildShadowCreature() {
-    // The Red-Eyed Shadow Figure (Scene 04)
+    // The Red-Eyed Shadow Nightmare Figure (Scene 04)
     this.creatureGroup = new THREE.Group();
-    this.creatureGroup.position.set(-18, 1.8, 14); // Behind the player's initial wake-up spot
+    this.creatureGroup.position.set(-18, 1.8, 14); // Behind player in coastal fog
     this.creatureGroup.rotation.y = Math.PI * 0.15;
 
     const shadowMat = new THREE.MeshStandardMaterial({
@@ -404,42 +557,63 @@ class PhotorealisticHorrorCinematic {
       metalness: 0.05
     });
 
-    // Unnaturally tall thin body (3.8m tall)
-    const torsoGeo = new THREE.CylinderGeometry(0.35, 0.25, 3.4, 8);
+    // Gaunt elongated ribcage & torso (3.8m tall entity)
+    const torsoGeo = new THREE.CylinderGeometry(0.32, 0.18, 3.2, 8);
     const torso = new THREE.Mesh(torsoGeo, shadowMat);
     torso.position.y = 2.4;
     this.creatureGroup.add(torso);
 
-    // Head
-    const headGeo = new THREE.SphereGeometry(0.4, 12, 12);
-    headGeo.scale(0.8, 1.3, 0.9);
+    // Hunched spinal vertebrae ridges
+    for (let s = 0; s < 6; s++) {
+      const spineSpike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 4), shadowMat);
+      spineSpike.rotation.x = -Math.PI / 3;
+      spineSpike.position.set(0, 1.6 + s * 0.3, -0.22);
+      this.creatureGroup.add(spineSpike);
+    }
+
+    // Tilted gaunt skull
+    const headGeo = new THREE.SphereGeometry(0.38, 12, 12);
+    headGeo.scale(0.75, 1.3, 0.85);
     const head = new THREE.Mesh(headGeo, shadowMat);
-    head.position.y = 4.3;
+    head.position.set(0, 4.3, 0.08);
+    head.rotation.z = 0.12;
     this.creatureGroup.add(head);
 
-    // Glowing Faint Red Eyes
+    // Piercing Glowing Red Eyes
     const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0505, fog: false });
 
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.12, 4.4, 0.32);
+    eyeL.position.set(-0.11, 4.38, 0.32);
     const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.12, 4.4, 0.32);
+    eyeR.position.set(0.11, 4.38, 0.32);
     this.creatureGroup.add(eyeL, eyeR);
 
-    // Red eye point light
-    const redLight = new THREE.PointLight(0xff1111, 1.4, 8, 2.0);
-    redLight.position.set(0, 4.4, 0.4);
+    // Red eye volumetric glow
+    const redLight = new THREE.PointLight(0xff0505, 2.2, 12, 1.8);
+    redLight.position.set(0, 4.4, 0.45);
     this.creatureGroup.add(redLight);
     this.creatureEyes.push(eyeL, eyeR, redLight);
 
-    // Long elongated arms
-    [-0.55, 0.55].forEach(side => {
-      const armGeo = new THREE.CylinderGeometry(0.12, 0.08, 3.2, 6);
-      const arm = new THREE.Mesh(armGeo, shadowMat);
-      arm.position.set(side, 2.2, 0);
-      arm.rotation.z = side * -0.12;
-      this.creatureGroup.add(arm);
+    // Multi-jointed elongated arms terminating in long claw fingers
+    [-0.52, 0.52].forEach(side => {
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 2.0, 6), shadowMat);
+      upperArm.position.set(side, 2.8, 0);
+      upperArm.rotation.z = side * -0.15;
+      this.creatureGroup.add(upperArm);
+
+      const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.9, 6), shadowMat);
+      foreArm.position.set(side * 1.25, 1.2, 0.1);
+      foreArm.rotation.z = side * 0.1;
+      this.creatureGroup.add(foreArm);
+
+      // Claws
+      for (let c = 0; c < 3; c++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.35, 4), shadowMat);
+        claw.rotation.x = Math.PI / 3;
+        claw.position.set(side * 1.25 + (c - 1) * 0.04, 0.15, 0.18);
+        this.creatureGroup.add(claw);
+      }
     });
 
     this.scene.add(this.creatureGroup);
@@ -449,18 +623,46 @@ class PhotorealisticHorrorCinematic {
     this.lighthouseGroup = new THREE.Group();
     this.lighthouseGroup.position.set(70, 24, -15); // Cliffside prominence
 
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x182430, roughness: 0.88 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x090e14, roughness: 0.55, metalness: 0.8 });
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x9bc8e8,
-      transparent: true,
-      opacity: 0.35,
-      transmission: 0.85,
-      roughness: 0.1
-    });
+    // Procedural stone masonry bump map
+    const stoneCanvas = document.createElement('canvas');
+    stoneCanvas.width = 512;
+    stoneCanvas.height = 512;
+    const sctx = stoneCanvas.getContext('2d');
+    sctx.fillStyle = '#1c2836';
+    sctx.fillRect(0, 0, 512, 512);
 
-    // 1. Tower Outer Shaft (Height 58 units)
-    const shaftGeo = new THREE.CylinderGeometry(7.5, 12.5, 58, 24, 1, true);
+    // Coursed granite brick mortar grooves
+    sctx.strokeStyle = '#0b1016';
+    sctx.lineWidth = 4;
+    for (let y = 0; y < 512; y += 32) {
+      sctx.beginPath();
+      sctx.moveTo(0, y);
+      sctx.lineTo(512, y);
+      sctx.stroke();
+
+      const offset = (y / 32) % 2 === 0 ? 0 : 32;
+      for (let x = offset; x < 512; x += 64) {
+        sctx.beginPath();
+        sctx.moveTo(x, y);
+        sctx.lineTo(x, y + 32);
+        sctx.stroke();
+      }
+    }
+    const stoneTex = new THREE.CanvasTexture(stoneCanvas);
+    stoneTex.wrapS = THREE.RepeatWrapping;
+    stoneTex.wrapT = THREE.RepeatWrapping;
+    stoneTex.repeat.set(4, 12);
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x16222e,
+      roughness: 0.85,
+      bumpMap: stoneTex,
+      bumpScale: 0.08
+    });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x090e14, roughness: 0.55, metalness: 0.8 });
+
+    // 1. Tower Outer Shaft (16-sided octagonal tapered stone cylinder, 58m tall)
+    const shaftGeo = new THREE.CylinderGeometry(7.5, 12.5, 58, 16, 1, true);
     const shaft = new THREE.Mesh(shaftGeo, stoneMat);
     shaft.position.y = 29;
     shaft.castShadow = true;
@@ -473,17 +675,22 @@ class PhotorealisticHorrorCinematic {
     doorFrame.position.set(0, 3.5, 12.2);
     this.lighthouseGroup.add(doorFrame);
 
-    // Carved message beside entrance: "IT KNOWS YOU ARE HERE."
+    // Carved message beside entrance: "STILL HERE?" and "IT KNOWS YOU ARE HERE."
     const doorInscrCanvas = document.createElement('canvas');
     doorInscrCanvas.width = 512;
     doorInscrCanvas.height = 256;
     const dCtx = doorInscrCanvas.getContext('2d');
-    dCtx.fillStyle = '#182430';
+    dCtx.fillStyle = '#16222e';
     dCtx.fillRect(0, 0, 512, 256);
-    dCtx.font = 'bold 30px "Cormorant Garamond", serif';
-    dCtx.fillStyle = '#8b1818';
-    dCtx.fillText('IT KNOWS YOU', 60, 100);
-    dCtx.fillText('ARE HERE.', 60, 150);
+    dCtx.font = 'bold 44px "Cormorant Garamond", serif';
+    dCtx.fillStyle = '#cc2020';
+    dCtx.shadowColor = '#4a0505';
+    dCtx.shadowBlur = 8;
+    dCtx.textAlign = 'center';
+    dCtx.fillText('STILL HERE?', 256, 100);
+    dCtx.font = 'bold 22px "Cormorant Garamond", serif';
+    dCtx.fillStyle = '#aa1818';
+    dCtx.fillText('IT KNOWS YOU ARE HERE.', 256, 160);
 
     const doorInscrTex = new THREE.CanvasTexture(doorInscrCanvas);
     const doorInscrPlane = new THREE.Mesh(
@@ -504,7 +711,7 @@ class PhotorealisticHorrorCinematic {
     doorLanternLight.position.set(2.6, 5.0, 13.8);
     this.lighthouseGroup.add(doorLanternLight);
 
-    // Heavy wooden door (Pivot on left)
+    // Heavy wooden door with diagonal cross braces (Pivot on left)
     this.doorPivot = new THREE.Group();
     this.doorPivot.position.set(-1.8, 3.5, 13.2);
 
@@ -515,11 +722,25 @@ class PhotorealisticHorrorCinematic {
     this.doorPivot.add(this.doorMesh);
     this.lighthouseGroup.add(this.doorPivot);
 
-    // 3. Balcony Gallery & Lantern Dome
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 8.0, 2.0, 24), ironMat);
+    // 3. Cantilevered Stone Corbels under Gallery
+    for (let c = 0; c < 16; c++) {
+      const angle = (c / 16) * Math.PI * 2;
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.5, 1.8), stoneMat);
+      corbel.position.set(Math.cos(angle) * 7.8, 56.5, Math.sin(angle) * 7.8);
+      corbel.rotation.y = -angle;
+      this.lighthouseGroup.add(corbel);
+    }
+
+    // Balcony Gallery with wrought-iron balustrade
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 8.0, 2.0, 24), stoneMat);
     gallery.position.y = 58;
     this.lighthouseGroup.add(gallery);
 
+    const railing = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 2.4, 24, 1, true), ironMat);
+    railing.position.y = 59.8;
+    this.lighthouseGroup.add(railing);
+
+    // 4. Multi-pane Lantern Room & Rotating Beacon
     const lanternGlassMat = new THREE.MeshBasicMaterial({
       color: 0xffe288,
       transparent: true,
@@ -534,7 +755,7 @@ class PhotorealisticHorrorCinematic {
     domeRoof.position.y = 69.8;
     this.lighthouseGroup.add(domeRoof);
 
-    // 4. Rotating Beacon & Volumetric Light Beam
+    // Rotating Beacon Assembly
     this.beaconGroup = new THREE.Group();
     this.beaconGroup.position.set(0, 63.5, 0);
 
@@ -545,7 +766,7 @@ class PhotorealisticHorrorCinematic {
     this.beaconGroup.add(lensCore);
 
     // Radiant amber-gold lantern glow
-    const lanternGlow = new THREE.PointLight(0xffe099, 12.0, 120, 1.2);
+    const lanternGlow = new THREE.PointLight(0xffe099, 14.0, 140, 1.2);
     this.beaconGroup.add(lanternGlow);
 
     this.beaconSpot = new THREE.SpotLight(0xffe8aa, 28.0, 700, Math.PI / 6, 0.35, 1.1);
@@ -590,6 +811,14 @@ class PhotorealisticHorrorCinematic {
     f1Floor.receiveShadow = true;
     this.interiors.add(f1Floor);
 
+    // Ceiling vault ribs
+    for (let r = 0; r < 4; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.35, 8, 24, Math.PI), stoneMat);
+      rib.position.y = 7.5;
+      rib.rotation.y = r * (Math.PI / 4);
+      this.interiors.add(rib);
+    }
+
     // Wall Inscription: "SOME THINGS SHOULD REMAIN LOST."
     const f1InscrCanvas = document.createElement('canvas');
     f1InscrCanvas.width = 512;
@@ -615,10 +844,16 @@ class PhotorealisticHorrorCinematic {
     this.flickerLights.push({ light: f1Lantern, base: 2.4, speed: 7.0 });
 
     // ── SCENE 08: SPIRAL STAIRCASE (y: 6 - 28)
+    // Central Iron Newel Column
+    const newel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 28, 12), ironMat);
+    newel.position.set(0, 14, 0);
+    this.interiors.add(newel);
+
+    // 48 Cantilevered spiral steps with bullnose edges
     for (let i = 0; i < 48; i++) {
       const angle = i * 0.38;
       const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 1.2), woodFloorMat);
-      step.position.set(Math.cos(angle) * 5.8, 1.2 + i * 0.52, Math.sin(angle) * 5.8);
+      step.position.set(Math.cos(angle) * 2.8, 1.2 + i * 0.52, Math.sin(angle) * 2.8);
       step.rotation.y = -angle;
       this.interiors.add(step);
     }
@@ -675,18 +910,35 @@ class PhotorealisticHorrorCinematic {
     radioRack.position.set(0, 41.5, -3.5);
     this.interiors.add(radioRack);
 
-    // Oscilloscope green waveform display
+    // Animated green oscilloscope CRT screen
+    this.oscCanvas = document.createElement('canvas');
+    this.oscCanvas.width = 256;
+    this.oscCanvas.height = 256;
+    this.oscCtx = this.oscCanvas.getContext('2d');
+    this.drawOscilloscopeWave(0);
+
+    this.oscTexture = new THREE.CanvasTexture(this.oscCanvas);
     const oscScreen = new THREE.Mesh(
       new THREE.CircleGeometry(0.7, 24),
-      new THREE.MeshBasicMaterial({ color: 0x33ff66 })
+      new THREE.MeshBasicMaterial({ map: this.oscTexture, toneMapped: false })
     );
     oscScreen.position.set(-1.0, 42.2, -2.48);
     this.interiors.add(oscScreen);
 
-    const radioGlow = new THREE.PointLight(0x33ff66, 2.0, 15, 1.4);
+    // 6 Vacuum tubes with glowing orange heating filaments
+    for (let t = 0; t < 6; t++) {
+      const tubeBulb = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 0.45, 10),
+        new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.75 })
+      );
+      tubeBulb.position.set(0.2 + (t % 3) * 0.35, 42.6 + Math.floor(t / 3) * 0.5, -2.45);
+      this.interiors.add(tubeBulb);
+    }
+
+    const radioGlow = new THREE.PointLight(0x33ff66, 2.2, 15, 1.4);
     radioGlow.position.set(0, 42.0, -2.2);
     this.interiors.add(radioGlow);
-    this.flickerLights.push({ light: radioGlow, base: 2.0, speed: 12.0 });
+    this.flickerLights.push({ light: radioGlow, base: 2.2, speed: 12.0 });
 
     // ── SCENE 11 & 12: LANTERN ROOM & CRT TERMINAL (y: 48 - 60)
     const termPedestal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.6), ironMat);
@@ -709,15 +961,49 @@ class PhotorealisticHorrorCinematic {
       new THREE.PlaneGeometry(2.0, 1.5),
       new THREE.MeshBasicMaterial({ map: this.terminalTexture, toneMapped: false })
     );
-    crtScreen.position.set(0, 53.2, 0.92);
+    crtScreen.position.set(0, 53.2, 0.91);
     this.interiors.add(crtScreen);
 
-    this.terminalLight = new THREE.PointLight(0x44ff88, 3.0, 18, 1.2);
-    this.terminalLight.position.set(0, 53.4, 1.6);
-    this.interiors.add(this.terminalLight);
-    this.flickerLights.push({ light: this.terminalLight, base: 3.0, speed: 14.0 });
+    const terminalGlow = new THREE.PointLight(0x55ff99, 1.8, 12, 1.5);
+    terminalGlow.position.set(0, 53.4, 1.2);
+    this.interiors.add(terminalGlow);
+    this.flickerLights.push({ light: terminalGlow, base: 1.8, speed: 18.0 });
 
     this.scene.add(this.interiors);
+  }
+
+  drawOscilloscopeWave(time) {
+    if (!this.oscCtx) return;
+    const ctx = this.oscCtx;
+    ctx.fillStyle = '#010c04';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Phosphor grid
+    ctx.strokeStyle = 'rgba(0, 80, 20, 0.4)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 256; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+    }
+
+    // Active modulated sine trace
+    ctx.strokeStyle = '#33ff66';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#33ff66';
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    for (let x = 0; x < 256; x += 2) {
+      const y = 128 + Math.sin(x * 0.08 + time * 6) * 35 * Math.sin(time * 2.5);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    if (this.oscTexture) this.oscTexture.needsUpdate = true;
   }
 
   drawTerminalText(lines) {
@@ -891,24 +1177,9 @@ class PhotorealisticHorrorCinematic {
     this.scene.add(this.voidGroup);
   }
 
-  // ── 12-SCENE CINEMATIC TIMELINE ────────────────────────────
   updateCinematicTimeline(dt) {
     this.elapsedTime += dt;
     const t = this.elapsedTime;
-
-    // Timeline Boundaries (12 continuous scenes):
-    // Scene 01: 0s  - 10s  The Eyes Open (ground, sky, hands, push up)
-    // Scene 02: 10s - 20s  The Endless Ocean & Ghost Ships
-    // Scene 03: 20s - 29s  The First Inscription on Boulder
-    // Scene 04: 29s - 39s  The Red-Eyed Shadow & Jump Scare
-    // Scene 05: 39s - 50s  The Injured Run to Lighthouse
-    // Scene 06: 50s - 61s  Lighthouse Exterior & Door Creak
-    // Scene 07: 61s - 71s  Floor 1: Entrance Hall
-    // Scene 08: 71s - 81s  Floor 2: Spiral Staircase
-    // Scene 09: 81s - 90s  Floor 3: The Windows & Closer Ships
-    // Scene 10: 90s - 101s Floor 4: Signal Room Transmissions
-    // Scene 11: 101s - 110s Floor 5: Lantern Room & Terminal
-    // Scene 12: 110s - 122s Final Revelation & Dissolution
 
     let sceneIndex = 1;
     let progress = 0;
@@ -975,7 +1246,7 @@ class PhotorealisticHorrorCinematic {
         window.HorrorAudio?.playGhostShipHorn();
         break;
       case 3:
-        this.setSubtitles("SCENE 03 · THE INSCRIPTION", '"YOU SHOULD NOT HAVE COME HERE."');
+        this.setSubtitles("YOU SHOULD NOT HAVE COME HERE.", '"No ship will come for you."');
         break;
       case 4:
         this.setSubtitles("BUT IT'S NOT ALONE...", "Something watches from the fog.");
@@ -987,7 +1258,7 @@ class PhotorealisticHorrorCinematic {
         this.isLimping = true;
         break;
       case 6:
-        this.setSubtitles("THE LIGHTHOUSE AWAITS...", '"IT KNOWS YOU ARE HERE."');
+        this.setSubtitles("THE LIGHTHOUSE AWAITS...", '"STILL HERE? IT KNOWS YOU ARE HERE."');
         this.isLimping = false;
         window.HorrorAudio?.setCadence('normal');
         window.HorrorAudio?.playDoorCreak();
@@ -1112,13 +1383,13 @@ class PhotorealisticHorrorCinematic {
 
       case 3: // The First Inscription on Boulder
         {
-          // Camera steps toward boulder at (2.4, 0.9, 4.8)
+          // Camera steps toward boulder at (3.8, 0.4, 4.2)
           pos.set(
-            THREE.MathUtils.lerp(0, 1.6, ease),
-            THREE.MathUtils.lerp(1.7, 1.3, ease),
-            THREE.MathUtils.lerp(10.0, 6.2, ease)
+            THREE.MathUtils.lerp(0, 2.6, ease),
+            THREE.MathUtils.lerp(1.7, 1.1, ease),
+            THREE.MathUtils.lerp(10.0, 5.8, ease)
           );
-          look.set(2.4, 1.0, 4.8);
+          look.set(3.8, 0.5, 4.2);
 
           // Left hand reaches out onto the boulder under the blood inscription
           if (this.armLeft && this.armRight) {
@@ -1133,12 +1404,12 @@ class PhotorealisticHorrorCinematic {
       case 4: // The Red-Eyed Shadow & Jump Scare
         {
           // Quick 180° turn toward creature at (-18, 1.8, 14) in the dense fog
-          pos.set(1.6, 1.7, 6.2);
+          pos.set(2.6, 1.7, 5.8);
           const turnAngle = THREE.MathUtils.lerp(Math.PI, 0, ease);
           look.set(
-            1.6 + Math.sin(turnAngle) * 20,
+            2.6 + Math.sin(turnAngle) * 20,
             2.2,
-            6.2 + Math.cos(turnAngle) * 20
+            5.8 + Math.cos(turnAngle) * 20
           );
 
           if (this.armLeft && this.armRight) {
@@ -1310,8 +1581,8 @@ class PhotorealisticHorrorCinematic {
     if (this.voidEnding) this.voidEnding.classList.remove('is-active');
     if (this.blackoutOverlay) this.blackoutOverlay.style.opacity = '0';
     if (this.oceanMesh) this.oceanMesh.scale.set(1, 1, 1);
-    if (this.beaconSpot) this.beaconSpot.intensity = 14.0;
-    if (this.beaconVolumetricCone) this.beaconVolumetricCone.material.opacity = 0.18;
+    if (this.beaconSpot) this.beaconSpot.intensity = 28.0;
+    if (this.beaconVolumetricCone) this.beaconVolumetricCone.material.opacity = 0.32;
     if (this.doorPivot) this.doorPivot.rotation.y = 0;
   }
 
@@ -1324,19 +1595,24 @@ class PhotorealisticHorrorCinematic {
     // 1. Update 12-scene timeline
     this.updateCinematicTimeline(dt);
 
-    // 2. Animate Ocean Waves
+    // 2. Animate Gerstner Ocean Waves & Normal Shimmer
     if (this.oceanMesh && !this.voidDissolving) {
       const pos = this.oceanMesh.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
         const z = pos.getZ(i);
-        const w1 = Math.sin(x * 0.035 + time * 1.6) * 1.5;
-        const w2 = Math.cos(z * 0.045 + time * 1.3) * 1.3;
-        const w3 = Math.sin((x + z) * 0.07 + time * 2.1) * 0.5;
+        const w1 = Math.sin(x * 0.032 + z * 0.015 + time * 1.5) * 1.4;
+        const w2 = Math.cos(x * 0.018 - z * 0.038 + time * 1.2) * 1.2;
+        const w3 = Math.sin((x + z) * 0.055 + time * 2.0) * 0.45;
         pos.setY(i, this.oceanBaseY[i] + w1 + w2 + w3);
       }
       this.oceanMesh.geometry.computeVertexNormals();
       this.oceanMesh.geometry.attributes.position.needsUpdate = true;
+
+      if (this.oceanNormals) {
+        this.oceanNormals.offset.x = (time * 0.025) % 1;
+        this.oceanNormals.offset.y = (time * 0.018) % 1;
+      }
     }
 
     // 3. Rotate Lighthouse Beacon
@@ -1344,34 +1620,41 @@ class PhotorealisticHorrorCinematic {
       this.beaconGroup.rotation.y = time * 1.1;
     }
 
-    // 4. Flicker Lights
+    // 4. Update Oscilloscope Trace in Signal Room
+    if (this.currentSceneIndex === 10) {
+      this.drawOscilloscopeWave(time);
+    }
+
+    // 5. Flicker Lights
     this.flickerLights.forEach(({ light, base, speed }) => {
       light.intensity = Math.max(0, base + Math.sin(time * speed) * 0.2 + (Math.random() - 0.5) * 0.3);
     });
 
-    // 5. Rain particles
+    // 6. Rain particles
     if (this.rainParticles) {
       const pos = this.rainParticles.geometry.attributes.position;
       for (let i = 1; i < pos.count * 3; i += 3) {
-        pos.array[i] -= 2.4;
-        if (pos.array[i] < -2) pos.array[i] = 115;
+        pos.array[i] -= 2.2;
+        if (pos.array[i] < 0) pos.array[i] = 120;
       }
       this.rainParticles.geometry.attributes.position.needsUpdate = true;
     }
 
-    // 6. Void Dissolution
+    // 7. Void Dissolution Animation
     if (this.voidDissolving) {
-      if (this.oceanMesh) {
-        this.oceanMesh.scale.multiplyScalar(0.985);
-      }
       this.voidFragments.forEach(({ mesh, rot, speed }) => {
-        mesh.material.opacity = Math.min(0.7, mesh.material.opacity + 0.01);
         mesh.rotation.x += rot.x;
         mesh.rotation.y += rot.y;
         mesh.position.y += speed;
+        mesh.material.opacity = Math.min(0.65, mesh.material.opacity + 0.008);
       });
+      if (this.oceanMesh) {
+        this.oceanMesh.scale.x = Math.max(0, this.oceanMesh.scale.x - dt * 0.12);
+        this.oceanMesh.scale.z = Math.max(0, this.oceanMesh.scale.z - dt * 0.12);
+      }
     }
 
+    // 8. Render
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1380,11 +1663,12 @@ class PhotorealisticHorrorCinematic {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   }
 }
 
-// Auto-boot on load
-window.addEventListener('DOMContentLoaded', () => {
-  window.PhotorealisticHorror = new PhotorealisticHorrorCinematic();
-});
+// Instantiate on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => new PhotorealisticHorrorCinematic());
+} else {
+  new PhotorealisticHorrorCinematic();
+}
