@@ -125,6 +125,17 @@ function runTests() {
       assert(page404Content.includes('href="/css/main.css'), `404.html uses root-relative stylesheet link`);
       assert(page404Content.includes('src="/js/app.js"'), `404.html uses root-relative script links`);
 
+      // ── TEST 13: 3D Cinematic Horror Engine & Assets
+      assert(fs.existsSync(path.join(__dirname, 'js/vendor/three.module.js')), `Three.js ES module exists locally in js/vendor/`);
+      assert(fs.existsSync(path.join(__dirname, 'js/cinematic-3d.js')), `Cinematic 3D Horror engine script exists`);
+      assert(fs.existsSync(path.join(__dirname, 'js/horror-audio.js')), `Atmospheric Horror Web Audio engine script exists`);
+      assert(htmlContent.includes('id="webglCanvas"'), `HTML contains 3D WebGL canvas #webglCanvas`);
+      assert(htmlContent.includes('id="cinematicFilm"'), `HTML contains 3D cinematic film container #cinematicFilm`);
+      assert(htmlContent.includes('id="cinematicSubtitles"'), `HTML contains cinematic subtitles #cinematicSubtitles`);
+      assert(htmlContent.includes('id="soundToggleBtn"'), `HTML contains atmospheric sound toggle #soundToggleBtn`);
+      assert(htmlContent.includes('id="voidEnding"'), `HTML contains cinematic void ending overlay #voidEnding`);
+      assert(htmlContent.includes('type="module" src="/js/cinematic-3d.js"'), `HTML loads cinematic 3D engine as ES module`);
+
       console.log(`\n======================================================`);
       console.log(`Test Results: ${passed} passed, ${failed} failed`);
       console.log(`======================================================\n`);

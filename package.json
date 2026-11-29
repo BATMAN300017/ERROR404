@@ -15,5 +15,8 @@
     "web-audio"
   ],
   "author": "BATMAN300017",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.187.0"
+  }
 }

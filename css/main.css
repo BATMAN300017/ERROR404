@@ -1696,3 +1696,229 @@ html, body {
   .grain { animation: none !important; opacity: 0.02 !important; }
   .rock-hint-icon { animation: none !important; opacity: 0.7 !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   STYLIZED 3D HORROR CINEMATIC FILM EXPERIENCE
+   ══════════════════════════════════════════════════════════════════ */
+.cinematic-film {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 500;
+  background: #04080e;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#webglCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+/* Anamorphic 2.39:1 Letterbox bars */
+.cinematic-letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(24px, 5.5vh, 65px);
+  background: #020508;
+  z-index: 520;
+  pointer-events: none;
+}
+
+.cinematic-letterbox--top {
+  top: 0;
+  border-bottom: 1px solid rgba(155, 200, 232, 0.08);
+}
+
+.cinematic-letterbox--bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(155, 200, 232, 0.08);
+}
+
+/* Atmospheric Vignette & Film Grain */
+.cinematic-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 510;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(2, 5, 10, 0.75) 100%);
+}
+
+.cinematic-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 512;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+/* Live Filmic Subtitles Overlay */
+.cinematic-subtitles {
+  position: absolute;
+  bottom: clamp(65px, 9vh, 110px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
+  max-width: 820px;
+  text-align: center;
+  z-index: 530;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-cinematic), transform 1.2s var(--ease-cinematic);
+}
+
+.cinematic-subtitles.is-active {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.subtitle-eyebrow {
+  font-family: var(--font-mono);
+  font-size: clamp(0.65rem, 0.95vw, 0.8rem);
+  letter-spacing: 0.35em;
+  color: #9bc8e8;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  display: block;
+  text-shadow: 0 0 12px rgba(155, 200, 232, 0.4);
+}
+
+.subtitle-text {
+  font-family: var(--font-serif);
+  font-size: clamp(1.15rem, 2.2vw, 1.85rem);
+  font-weight: 300;
+  font-style: italic;
+  color: #e6f0fa;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.95), 0 0 8px rgba(10, 20, 30, 0.8);
+}
+
+/* Minimalist Audio Toggle */
+.sound-toggle-btn {
+  position: fixed;
+  top: clamp(1rem, 2vh, 1.6rem);
+  right: clamp(1rem, 2.5vw, 2.2rem);
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(6, 12, 20, 0.8);
+  border: 1px solid rgba(155, 200, 232, 0.3);
+  color: #9bc8e8;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  padding: 0.45rem 0.85rem;
+  border-radius: 4px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
+}
+
+.sound-toggle-btn:hover {
+  background: rgba(155, 200, 232, 0.15);
+  border-color: rgba(155, 200, 232, 0.6);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(155, 200, 232, 0.2);
+}
+
+.sound-icon {
+  font-size: 0.9rem;
+}
+
+/* Final Void Revelation Overlay (Act 8) */
+.cinematic-void-ending {
+  position: absolute;
+  inset: 0;
+  z-index: 550;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(2, 4, 8, 0.7) 0%, rgba(0, 0, 0, 0.96) 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 3.5s ease;
+  padding: 2rem;
+  text-align: center;
+}
+
+.cinematic-void-ending.is-active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.void-content {
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.void-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.4em;
+  color: #9bc8e8;
+  text-transform: uppercase;
+}
+
+.void-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 4vw, 3.2rem);
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  line-height: 1.25;
+  text-shadow: 0 0 25px rgba(155, 200, 232, 0.3);
+}
+
+.void-status {
+  font-family: var(--font-mono);
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  letter-spacing: 0.35em;
+  color: #9bc8e8;
+  margin-top: 0.5rem;
+}
+
+.void-sub {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  color: #697783;
+}
+
+.void-actions {
+  margin-top: 1.5rem;
+}
+
+.void-return-btn {
+  display: inline-block;
+  padding: 0.85rem 2.0rem;
+  border: 1px solid rgba(155, 200, 232, 0.45);
+  background: rgba(8, 13, 20, 0.6);
+  color: #e6f0fa;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.25em;
+  text-decoration: none;
+  border-radius: 2px;
+  transition: all 0.3s ease;
+}
+
+.void-return-btn:hover {
+  background: rgba(155, 200, 232, 0.2);
+  border-color: #9bc8e8;
+  box-shadow: 0 0 20px rgba(155, 200, 232, 0.35);
+  color: #ffffff;
+}
