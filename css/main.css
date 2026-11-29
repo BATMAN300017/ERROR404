@@ -1742,6 +1742,88 @@ html, body {
   border-top: 1px solid rgba(155, 200, 232, 0.08);
 }
 
+/* First-Person Eyelid Shutters (Scene 01 Wake-up) */
+.eyelid-shutter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 52%;
+  background: #000000;
+  z-index: 535;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.eyelid-top {
+  top: 0;
+  transform-origin: top center;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.95);
+}
+
+.eyelid-bottom {
+  bottom: 0;
+  transform-origin: bottom center;
+  box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.95);
+}
+
+/* Chromatic Aberration & CRT Glitch Overlay (Scene 12) */
+.glitch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 545;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  mix-blend-mode: screen;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15),
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+}
+
+.glitch-overlay.is-active {
+  opacity: 1;
+  animation: crtGlitchTwitch 0.25s infinite;
+}
+
+@keyframes crtGlitchTwitch {
+  0% {
+    transform: translate(0, 0) scale(1);
+    filter: drop-shadow(-2px 0 red) drop-shadow(2px 0 cyan);
+  }
+  25% {
+    transform: translate(-2px, 1px) scale(1.002);
+    filter: drop-shadow(3px 0 blue) drop-shadow(-3px 0 yellow);
+  }
+  50% {
+    transform: translate(2px, -1px) scale(0.998);
+    filter: drop-shadow(-3px 0 red) drop-shadow(3px 0 cyan);
+  }
+  75% {
+    transform: translate(-1px, -2px) scale(1.001);
+    filter: drop-shadow(2px 0 green) drop-shadow(-2px 0 magenta);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    filter: drop-shadow(-2px 0 red) drop-shadow(2px 0 cyan);
+  }
+}
+
+/* Blackout Fade Overlay (Scene 12 Climax) */
+.blackout-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 555;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.5s ease;
+}
+
 /* Atmospheric Vignette & Film Grain */
 .cinematic-vignette {
   position: absolute;
