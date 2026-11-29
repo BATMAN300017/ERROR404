@@ -88,27 +88,27 @@ export function createStormSkyMaterial(moonDir = new THREE.Vector3(0.0, 0.34, -0
         float n2 = fbm(cloudUV * 2.1 - vec2(uTime * 0.018, uTime * 0.01));
         float cloudDensity = smoothstep(0.32, 0.82, n1 * 0.68 + n2 * 0.32);
 
-        // Moon disk & soft cratered surface veiled by clouds (clamped below whiteout bloom threshold)
+        // Moon disk & soft cratered surface veiled by clouds (clamped naturally without glare)
         float moonDot = max(0.0, dot(dir, normalize(uMoonDir)));
-        float moonDisk = smoothstep(0.9981, 0.9986, moonDot);
-        float moonCorona = pow(moonDot, 42.0) * 0.28 + pow(moonDot, 190.0) * 0.45;
+        float moonDisk = smoothstep(0.9982, 0.9986, moonDot);
+        float moonCorona = pow(moonDot, 48.0) * 0.16 + pow(moonDot, 220.0) * 0.28;
 
         // Crater modulation inside moon disk
         vec2 moonPlane = (dir.xy - uMoonDir.xy) * 28.0;
         float maria = 0.72 + 0.28 * fbm(moonPlane * 3.8);
-        vec3 moonCol = vec3(0.74, 0.82, 0.92) * maria;
+        vec3 moonCol = vec3(0.68, 0.76, 0.86) * maria;
 
         // Backlit cloud rim glow around the moon
         float cloudEdge = clamp(1.0 - cloudDensity * 0.88, 0.10, 1.0);
-        float scatter = pow(moonDot, 12.0) * (0.22 + (1.0 - cloudDensity) * 0.3);
-        vec3 silverGlow = vec3(0.32, 0.46, 0.64) * (moonCorona + scatter * 0.5);
+        float scatter = pow(moonDot, 14.0) * (0.14 + (1.0 - cloudDensity) * 0.22);
+        vec3 silverGlow = vec3(0.28, 0.40, 0.56) * (moonCorona + scatter * 0.45);
 
         // Dark storm cloud underbellies + sheet lightning illumination
-        vec3 darkCloudCol = vec3(0.014, 0.024, 0.042);
-        vec3 litCloudCol = vec3(0.20, 0.30, 0.44) * (0.22 + moonCorona * 0.6 + uLightning * 2.2);
+        vec3 darkCloudCol = vec3(0.012, 0.022, 0.038);
+        vec3 litCloudCol = vec3(0.16, 0.24, 0.36) * (0.20 + moonCorona * 0.5 + uLightning * 2.0);
 
         skyCol += silverGlow;
-        skyCol += moonCol * moonDisk * 0.92 * mix(0.28, 1.0, cloudEdge);
+        skyCol += moonCol * moonDisk * 0.78 * mix(0.32, 1.0, cloudEdge);
         skyCol = mix(skyCol, mix(darkCloudCol, litCloudCol, pow(cloudEdge, 1.6) * 0.5 + uLightning * 0.5), cloudDensity * smoothstep(-0.04, 0.22, elev));
 
         // Lightning flash sky wash
@@ -235,26 +235,28 @@ export function enhanceOceanMaterial(material, uniforms) {
         '#include <color_fragment>',
         /* glsl */`
         #include <color_fragment>
-        float foamTex = surfNoise(vWorldOceanPos.xz * 0.48 + vec2(uTime * 0.25, -uTime * 0.18)) * 0.65
-                      + surfNoise(vWorldOceanPos.xz * 1.45 - vec2(uTime * 0.35, uTime * 0.22)) * 0.35;
-        float crestFoam = smoothstep(0.45, 0.92, vWaveCrest * 0.72 + foamTex * 0.42) * vWaveCrest * 0.55;
-        float shoreWave = sin(vCoastFoam * 18.0 - uTime * 2.6 + foamTex * 4.0) * 0.5 + 0.5;
-        float shoreFoam = smoothstep(0.28, 0.92, vCoastFoam * 0.85 + shoreWave * 0.35) * smoothstep(0.32, 0.75, foamTex) * vCoastFoam;
-        float totalFoam = clamp((crestFoam + shoreFoam) * (1.0 - uVoidFactor), 0.0, 0.85);
+        float foamTex = surfNoise(vWorldOceanPos.xz * 0.55 + vec2(uTime * 0.28, -uTime * 0.21)) * 0.6
+                      + surfNoise(vWorldOceanPos.xz * 1.85 - vec2(uTime * 0.42, uTime * 0.29)) * 0.4;
+        float crestFoam = smoothstep(0.48, 0.90, vWaveCrest * 0.72 + foamTex * 0.38) * vWaveCrest * 0.45;
+        float shoreWave = sin(vCoastFoam * 22.0 - uTime * 2.8 + foamTex * 4.5) * 0.5 + 0.5;
+        float shoreFoam = smoothstep(0.32, 0.92, vCoastFoam * 0.85 + shoreWave * 0.32) * smoothstep(0.35, 0.78, foamTex) * vCoastFoam;
+        float totalFoam = clamp((crestFoam + shoreFoam) * (1.0 - uVoidFactor), 0.0, 0.72);
 
-        // Deep cold Atlantic teal-black base -> whitecap moonlight foam
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.54, 0.64), totalFoam);
+        // Cold deep slate-navy seawater -> broken cold seafoam
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.46, 0.54), totalFoam);
         `
       )
       .replace(
         '#include <roughnessmap_fragment>',
         /* glsl */`
         #include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.68, clamp((vWaveCrest * 0.3 + vCoastFoam * 0.4) * (1.0 - uVoidFactor), 0.0, 0.75));
+        // Break broad glossy pools into shifting choppy pockets of wind-roughened water (0.26..0.54)
+        float microChop = surfNoise(vWorldOceanPos.xz * 1.15 + vec2(-uTime * 0.35, uTime * 0.22));
+        roughnessFactor = clamp(roughnessFactor + microChop * 0.22 + vWaveCrest * 0.14 + vCoastFoam * 0.35, 0.24, 0.78);
         `
       );
   };
-  material.customProgramCacheKey = () => 'horror-gerstner-ocean-v1';
+  material.customProgramCacheKey = () => 'horror-gerstner-ocean-v2';
 }
 
 /**

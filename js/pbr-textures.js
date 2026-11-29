@@ -208,29 +208,73 @@ function buildPBRFromField(size, heightFn, shadeFn, { normalStrength = 3.2, repe
 }
 
 /**
- * 1. Wet Fractured Coastal Basalt & Shale Rock PBR Set
+ * 1. Rough Weathered Coastal Basalt & Eroded Cracked Stone PBR Set
+ *    Designed to use with material.roughness = 1.0 & metalness = 0.0
  */
-export function createBasaltRockTextures(repeat = [4, 4]) {
+export function createBasaltRockTextures(repeat = [3, 3]) {
   return buildPBRFromField(
-    256,
+    512,
     (u, v) => {
-      const n1 = tiledFbm(u, v, 4, 4, 211);
-      const strata = Math.abs(Math.sin((v * 5 + n1 * 1.4) * Math.PI * 2));
-      const crack = 1.0 - Math.abs(tiledFbm(u, v, 8, 3, 509) * 2.0 - 1.0);
-      return n1 * 0.55 + strata * 0.25 - Math.pow(crack, 4) * 0.3;
+      const macro = tiledFbm(u, v, 4, 4, 211);
+      const cracks = 1.0 - Math.abs(tiledFbm(u, v, 8, 4, 509) * 2.0 - 1.0);
+      const deepFissure = Math.pow(cracks, 3.5);
+      const grain = tiledFbm(u, v, 24, 3, 709);
+      const pits = Math.max(0, tiledFbm(u, v, 16, 3, 947) - 0.56) * 1.6;
+      return macro * 0.45 + grain * 0.35 - deepFissure * 0.38 - pits * 0.25;
     },
     (u, v, h) => {
-      const micro = tiledFbm(u, v, 16, 2, 709);
-      const lichen = Math.max(0, tiledFbm(u, v, 6, 3, 919) - 0.66) * 3.0;
-      const base = 18 + h * 42 + micro * 14;
-      const r = base * 0.85 + lichen * 18;
-      const g = base * 0.96 + lichen * 24;
-      const b = base * 1.15 + lichen * 14;
-      // Wet rocky highlights in slick faces, duller in crevices
-      const rough = Math.max(0.18, Math.min(0.88, 0.55 - h * 0.35 + micro * 0.15));
+      const micro = tiledFbm(u, v, 24, 3, 709);
+      const dampPatch = tiledFbm(u + 0.19, v + 0.43, 4, 3, 331);
+      const lichen = Math.max(0, tiledFbm(u, v, 6, 3, 919) - 0.68) * 2.4;
+
+      // Dark cold charcoal-slate rock albedo with dusty salt mineral flecks
+      const tone = 24 + Math.max(0, Math.min(1, h + 0.15)) * 34 + micro * 12;
+      const r = tone * 0.88 + lichen * 15;
+      const g = tone * 0.94 + lichen * 21;
+      const b = tone * 1.06 + lichen * 13;
+
+      // True natural rough basalt: mostly 0.80-0.96, subtly lower (0.52-0.68) only in irregular rain-damp pockets
+      const isDamp = dampPatch > 0.58 ? (dampPatch - 0.58) / 0.42 : 0;
+      const baseRough = 0.82 + micro * 0.14 - isDamp * 0.28;
+      const rough = Math.max(0.50, Math.min(0.97, baseRough));
       return [r, g, b, rough];
     },
-    { normalStrength: 3.6, repeat }
+    { normalStrength: 3.4, repeat }
+  );
+}
+
+/**
+ * 1b. Shoreline Wet Muddy Sand, Shingle Gravel & Sparse Tide Puddles PBR Set
+ */
+export function createShorelineBeachTextures(repeat = [18, 18]) {
+  return buildPBRFromField(
+    512,
+    (u, v) => {
+      const ripple = Math.sin((u * 6 + tiledFbm(u, v, 4, 3, 149) * 1.2) * Math.PI * 2) * 0.08;
+      const gravel = tiledFbm(u, v, 16, 4, 389);
+      const grit = tiledFbm(u, v, 32, 2, 773);
+      const depression = tiledFbm(u + 0.27, v + 0.61, 4, 3, 521);
+      return depression * 0.42 + gravel * 0.34 + grit * 0.24 + ripple;
+    },
+    (u, v, h) => {
+      const pebble = tiledFbm(u, v, 24, 3, 613);
+      const wetPatch = tiledFbm(u + 0.11, v + 0.37, 4, 3, 829);
+
+      // Dark wet coastal sand & coarse slate gravel (muddy cold charcoal-brown/slate)
+      const base = 22 + Math.max(0, h) * 26 + pebble * 14;
+      const isPuddle = h < 0.34 && wetPatch > 0.52;
+
+      const r = base * (isPuddle ? 0.62 : 0.92);
+      const g = base * (isPuddle ? 0.68 : 0.94);
+      const b = base * (isPuddle ? 0.78 : 1.02);
+
+      // Sand/gravel stays rough (0.72-0.90); only shallow sunken puddles drop gently to ~0.38-0.52
+      const rough = isPuddle
+        ? Math.max(0.36, 0.54 - (0.34 - h) * 0.8)
+        : Math.max(0.70, Math.min(0.92, 0.76 + pebble * 0.16));
+      return [r, g, b, rough];
+    },
+    { normalStrength: 2.8, repeat }
   );
 }
 
@@ -252,7 +296,7 @@ export function createLighthouseMasonryTextures(repeat = [6, 12]) {
       const colFrac = (uShifted * cols) - col;
 
       const blockSeed = hash2(col, row, 883);
-      const grain = tiledFbm(u, v, 8, 4, 313);
+      const grain = tiledFbm(u, v, 16, 4, 313);
 
       // Mortar joints
       const edgeY = Math.min(rowFrac, 1 - rowFrac);
@@ -266,14 +310,14 @@ export function createLighthouseMasonryTextures(repeat = [6, 12]) {
       const dampStreak = tiledFbm(u, v * 0.5, 4, 3, 601);
       const isMortar = h < 0.16;
       const soot = Math.max(0, 0.55 - dampStreak) * 0.6;
-      const lum = isMortar ? (16 + dampStreak * 12) : (42 + h * 48 - soot * 22);
+      const lum = isMortar ? (16 + dampStreak * 12) : (38 + h * 42 - soot * 20);
       const r = lum * 0.88;
       const g = lum * 0.94;
       const b = lum * 1.04;
-      const rough = isMortar ? 0.95 : Math.max(0.32, 0.78 - dampStreak * 0.32);
+      const rough = isMortar ? 0.97 : Math.max(0.72, 0.94 - dampStreak * 0.18);
       return [r, g, b, rough];
     },
-    { normalStrength: 4.5, repeat }
+    { normalStrength: 4.2, repeat }
   );
 }
 
@@ -289,38 +333,40 @@ export function createWeatheredWoodTextures(repeat = [2, 2]) {
       const pFrac = (u * planks) - pIdx;
       const seam = Math.min(1, Math.min(pFrac, 1 - pFrac) / 0.05);
       const grain = tiledFbm(u * 4.0, v * 0.5, 8, 4, 444 + pIdx * 17);
-      const fibers = Math.sin((u * 40 + grain * 6.0) * Math.PI) * 0.5 + 0.5;
+      const fibers = Math.sin((u * 44 + grain * 6.5) * Math.PI) * 0.5 + 0.5;
       return (0.45 + grain * 0.35 + fibers * 0.2) * seam;
     },
     (u, v, h) => {
-      const warm = 26 + h * 36;
-      return [warm * 1.15, warm * 0.88, warm * 0.68, Math.max(0.35, 0.86 - h * 0.25)];
+      const warm = 28 + h * 34;
+      const rough = Math.max(0.72, Math.min(0.92, 0.88 - h * 0.14));
+      return [warm * 1.12, warm * 0.86, warm * 0.66, rough];
     },
     { normalStrength: 3.0, repeat }
   );
 }
 
 /**
- * 4. Seamless Ocean Capillary Ripple Normal Map
+ * 4. Seamless Storm Ocean Capillary & Wind-Chop Normal Map (Breaks Moonlight into Sharp Sparkles)
  */
 export function createOceanRippleNormalMap(size = 512) {
   const res = buildPBRFromField(
     size,
     (u, v) => {
-      const n1 = tiledFbm(u, v, 4, 4, 901);
-      const n2 = tiledFbm(u + 0.37, v + 0.71, 8, 3, 977);
-      const swell = Math.sin((u * 4 + v * 2 + n1 * 0.9) * Math.PI * 2) * 0.25;
-      const chop = Math.cos((u * 8 - v * 6 + n2 * 1.1) * Math.PI * 2) * 0.15;
-      return 0.5 + swell + chop + (n2 - 0.5) * 0.45;
+      const n1 = tiledFbm(u, v, 6, 4, 901);
+      const n2 = tiledFbm(u + 0.37, v + 0.71, 12, 3, 977);
+      const n3 = tiledFbm(u + 0.13, v + 0.29, 24, 2, 1031);
+      const swell = Math.sin((u * 6 + v * 4 + n1 * 1.1) * Math.PI * 2) * 0.18;
+      const chop = Math.cos((u * 14 - v * 10 + n2 * 1.4) * Math.PI * 2) * 0.14;
+      return 0.5 + swell + chop + (n2 - 0.5) * 0.36 + (n3 - 0.5) * 0.24;
     },
-    () => [10, 20, 35, 0.08],
-    { normalStrength: 2.4, repeat: [12, 12] }
+    () => [10, 20, 35, 0.26],
+    { normalStrength: 3.4, repeat: [26, 26] }
   );
   return res.normalMap;
 }
 
 /**
- * 5. Wet Pale Skin & Stained Gauze Bandage Textures (For 1st-Person Hands)
+ * 5. Chilled Wet Pale Skin & Stained Matte Gauze Bandage Textures
  */
 export function createHandSkinAndGauzeTextures() {
   const skin = buildPBRFromField(
@@ -328,11 +374,10 @@ export function createHandSkinAndGauzeTextures() {
     (u, v) => tiledFbm(u, v, 12, 3, 255) * 0.7 + tiledFbm(u, v, 24, 2, 199) * 0.3,
     (u, v, h) => {
       const dirt = Math.max(0, tiledFbm(u, v, 4, 3, 733) - 0.55) * 70;
-      const r = 178 - dirt + (h - 0.5) * 18;
-      const g = 132 - dirt * 1.1 + (h - 0.5) * 15;
-      const b = 114 - dirt * 1.15 + (h - 0.5) * 14;
-      // Wet chilled sea spray lowers skin roughness
-      return [r, g, b, Math.max(0.28, 0.52 - h * 0.18)];
+      const r = 172 - dirt + (h - 0.5) * 18;
+      const g = 128 - dirt * 1.1 + (h - 0.5) * 15;
+      const b = 112 - dirt * 1.15 + (h - 0.5) * 14;
+      return [r, g, b, Math.max(0.56, 0.74 - h * 0.14)];
     },
     { normalStrength: 1.4, repeat: [2, 2] }
   );
@@ -346,17 +391,16 @@ export function createHandSkinAndGauzeTextures() {
       return (weaveX * 0.25 + weaveY * 0.25) + fold * 0.5;
     },
     (u, v, h) => {
-      // Soaked crimson blood stain blooming through center of wrap
       const bloodNoise = tiledFbm(u, v, 4, 3, 941);
       const centerMask = Math.max(0, 1.0 - Math.hypot(u - 0.5, v - 0.5) * 2.1);
       const blood = Math.min(1, Math.max(0, centerMask * 1.15 + (bloodNoise - 0.5) * 0.45));
-      const cleanR = 195 + h * 30;
-      const cleanG = 186 + h * 26;
-      const cleanB = 168 + h * 22;
-      const r = cleanR * (1 - blood) + 88 * blood;
+      const cleanR = 185 + h * 26;
+      const cleanG = 176 + h * 22;
+      const cleanB = 160 + h * 20;
+      const r = cleanR * (1 - blood) + 84 * blood;
       const g = cleanG * (1 - blood) + 10 * blood;
       const b = cleanB * (1 - blood) + 12 * blood;
-      return [r, g, b, 0.78 - blood * 0.35];
+      return [r, g, b, 0.90 - blood * 0.12];
     },
     { normalStrength: 2.2, repeat: [1, 1] }
   );

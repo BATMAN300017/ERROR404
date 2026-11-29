@@ -31,6 +31,7 @@ import {
   fbm2D,
   ridgedFbm2D,
   createBasaltRockTextures,
+  createShorelineBeachTextures,
   createLighthouseMasonryTextures,
   createWeatheredWoodTextures,
   createOceanRippleNormalMap,
@@ -282,9 +283,9 @@ class LastLighthouseCinematic {
 
     this.setLoadingProgress(20);
 
-    // 4. Synthesize Procedural PBR Material Library
+    // 4. Synthesize Procedural PBR Material Library (calibrated natural weathered roughness)
     this.pbr = {
-      basalt: createBasaltRockTextures([14, 14]),
+      shoreSand: createShorelineBeachTextures([16, 16]),
       rock: createBasaltRockTextures([2, 2]),
       masonry: createLighthouseMasonryTextures([8, 14]),
       masonryHall: createLighthouseMasonryTextures([6, 3]),
@@ -368,12 +369,12 @@ class LastLighthouseCinematic {
   }
 
   buildLighting(moonDir) {
-    // Low cold hemisphere bounce (slate sky above, dark sea below)
-    const hemi = new THREE.HemisphereLight(0x284261, 0x050b14, 1.15);
+    // Soft overcast storm ambient bounce (slate clouds above, dark sea below)
+    const hemi = new THREE.HemisphereLight(0x243b54, 0x05090f, 0.92);
     this.scene.add(hemi);
 
-    // Directional Moon Key Light casting crisp soft shadows across rocks and tower
-    this.moonLight = new THREE.DirectionalLight(0x98bde2, 2.2);
+    // Controlled natural moonlight casting crisp shadows without overexposing terrain or rocks
+    this.moonLight = new THREE.DirectionalLight(0x88add0, 1.38);
     this.moonLight.position.copy(moonDir).multiplyScalar(280);
     this.moonLight.castShadow = true;
     this.moonLight.shadow.mapSize.set(2048, 2048);
@@ -387,13 +388,13 @@ class LastLighthouseCinematic {
     this.moonLight.shadow.bias = -0.0005;
     this.scene.add(this.moonLight);
 
-    // Foreground shore fill light so rocks & hands never crush to pure pitch black
-    const rimFill = new THREE.DirectionalLight(0x3a5b80, 0.75);
+    // Subtle cool foreground skylight fill so rock texture stays readable without chrome glare
+    const rimFill = new THREE.DirectionalLight(0x314a66, 0.42);
     rimFill.position.set(-40, 28, 65);
     this.scene.add(rimFill);
 
     // Storm Lightning Flash Source
-    this.lightningLight = new THREE.DirectionalLight(0xd2e8ff, 0);
+    this.lightningLight = new THREE.DirectionalLight(0xc2dcf5, 0);
     this.lightningLight.position.set(-120, 180, -240);
     this.scene.add(this.lightningLight);
   }
@@ -432,22 +433,36 @@ class LastLighthouseCinematic {
   buildRockyIsland() {
     this.islandGroup = new THREE.Group();
 
+    // Non-metallic dark muddy shoreline sand & gritty coastal rock (roughness controlled directly by map 0.70-0.92 with puddles restricted strictly to low flat shore y < 1.8m)
     const terrainMat = new THREE.MeshStandardMaterial({
-      map: this.pbr.basalt.map,
-      normalMap: this.pbr.basalt.normalMap,
-      normalScale: new THREE.Vector2(1.4, 1.4),
-      roughnessMap: this.pbr.basalt.roughnessMap,
-      roughness: 0.75,
-      metalness: 0.12
+      map: this.pbr.shoreSand.map,
+      normalMap: this.pbr.shoreSand.normalMap,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: this.pbr.shoreSand.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14
     });
+    terrainMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vTerrainWorldY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrainWorldY = position.y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vTerrainWorldY;')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nfloat cliffDry = smoothstep(1.2, 3.0, vTerrainWorldY);\nroughnessFactor = max(roughnessFactor, cliffDry * 0.88);'
+        );
+    };
+    terrainMat.customProgramCacheKey = () => 'terrain-cliff-roughness-v1';
 
     // High-resolution continuous heightmap terrain around island + headland
-    const terrainGeo = new THREE.PlaneGeometry(280, 240, 140, 120);
+    const terrainGeo = new THREE.PlaneGeometry(280, 240, 180, 160);
     terrainGeo.rotateX(-Math.PI / 2);
-    // Offset grid center near middle of island between shore (0,15) and headland (64,-18)
     const offsetX = 28;
     const offsetZ = 2;
     const pos = terrainGeo.attributes.position;
+    const uv = terrainGeo.attributes.uv;
     const colors = new Float32Array(pos.count * 3);
 
     for (let i = 0; i < pos.count; i++) {
@@ -456,14 +471,18 @@ class LastLighthouseCinematic {
       const wy = getIslandElevation(wx, wz);
       pos.setXYZ(i, wx, wy, wz);
 
-      // Subtle wetness darkening along tide line y < 2.2
+      // Blend elevation into UVs so steep coastal slopes never stretch texture strips vertically
+      uv.setXY(i, (wx + wy * 0.65) * 0.012, (wz + wy * 0.65) * 0.012);
+
+      // Subtle tidal damp darkening near waterline (y < 2.4) shifting smoothly into dry rough ridge rock
       const tideWet = smoothstep(-0.5, 2.8, wy);
-      const cVal = 0.42 + tideWet * 0.58;
-      colors[i * 3] = cVal * 0.9;
-      colors[i * 3 + 1] = cVal * 0.95;
+      const cVal = 0.62 + tideWet * 0.38;
+      colors[i * 3] = cVal * 0.92;
+      colors[i * 3 + 1] = cVal * 0.96;
       colors[i * 3 + 2] = cVal;
     }
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    uv.needsUpdate = true;
     terrainGeo.computeVertexNormals();
     terrainMat.vertexColors = true;
 
@@ -472,14 +491,15 @@ class LastLighthouseCinematic {
     this.islandMesh.receiveShadow = true;
     this.islandGroup.add(this.islandMesh);
 
+    // Natural rough weathered basalt outcrop material (metalness 0, map-driven roughness 0.50-0.97)
     const outcropMat = new THREE.MeshStandardMaterial({
       map: this.pbr.rock.map,
       normalMap: this.pbr.rock.normalMap,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.4, 1.4),
       roughnessMap: this.pbr.rock.roughnessMap,
-      roughness: 0.62,
-      metalness: 0.08,
-      envMapIntensity: 0.45
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14
     });
 
     // Place coastal basalt sea stacks & foreground shoreline rocks safely away from camera sightlines
@@ -553,10 +573,12 @@ class LastLighthouseCinematic {
     const decalMat = new THREE.MeshStandardMaterial({
       map: inscrTex,
       transparent: true,
-      roughness: 0.22,
-      emissive: new THREE.Color(0x520606),
+      roughness: 0.52,
+      metalness: 0.0,
+      envMapIntensity: 0.12,
+      emissive: new THREE.Color(0x4a0505),
       emissiveMap: inscrTex,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.55,
       polygonOffset: true,
       polygonOffsetFactor: -3
     });
@@ -564,7 +586,7 @@ class LastLighthouseCinematic {
     decalPlane.position.set(0, 0.08, 0.34);
     slabPivot.add(decalPlane);
 
-    const slabAccent = new THREE.PointLight(0x9bc4e8, 1.5, 6.5, 1.4);
+    const slabAccent = new THREE.PointLight(0x88b0d6, 0.68, 6.0, 1.5);
     slabAccent.position.set(-0.2, 0.95, 1.5);
     slabPivot.add(slabAccent);
 
@@ -593,13 +615,16 @@ class LastLighthouseCinematic {
     }
     oceanGeo.setAttribute('aCoastProximity', new THREE.BufferAttribute(coastProximity, 1));
 
-    const oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x051321,
-      roughness: 0.24,
-      metalness: 0.72,
+    // Non-metallic seawater (real dielectric Fresnel water IOR 1.33, broken into small shimmering wave glints)
+    const oceanMat = new THREE.MeshPhysicalMaterial({
+      color: 0x051320,
+      roughness: 0.36,
+      metalness: 0.0,
+      ior: 1.33,
+      reflectivity: 0.42,
       normalMap: this.oceanNormals,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      envMapIntensity: 0.78
+      normalScale: new THREE.Vector2(1.55, 1.55),
+      envMapIntensity: 0.24
     });
 
     enhanceOceanMaterial(oceanMat, this.shaderUniforms);
@@ -680,13 +705,18 @@ class LastLighthouseCinematic {
     const hullMat = new THREE.MeshStandardMaterial({
       map: this.pbr.wood.map,
       normalMap: this.pbr.wood.normalMap,
-      roughness: 0.85,
+      roughnessMap: this.pbr.wood.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
       color: 0x3b444e
     });
 
     const tatteredSailMat = new THREE.MeshStandardMaterial({
       color: 0x5c7085,
       roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.08,
       transparent: true,
       opacity: 0.56,
       side: THREE.DoubleSide
@@ -800,8 +830,9 @@ class LastLighthouseCinematic {
 
     const silhouetteMat = new THREE.MeshStandardMaterial({
       color: 0x04070c,
-      roughness: 0.92,
-      metalness: 0.08
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.08
     });
 
     // Tattered shadow shroud & bowed spectral lower form (fades into mist rather than stiff columns)
@@ -879,9 +910,11 @@ class LastLighthouseCinematic {
     const extMasonryMat = new THREE.MeshStandardMaterial({
       map: this.pbr.masonry.map,
       normalMap: this.pbr.masonry.normalMap,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+      normalScale: new THREE.Vector2(1.3, 1.3),
       roughnessMap: this.pbr.masonry.roughnessMap,
-      roughness: 0.84,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
       side: THREE.DoubleSide
     });
 
@@ -890,27 +923,34 @@ class LastLighthouseCinematic {
       normalMap: this.pbr.masonryHall.normalMap,
       normalScale: new THREE.Vector2(1.2, 1.2),
       roughnessMap: this.pbr.masonryHall.roughnessMap,
-      roughness: 0.88,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.12,
       side: THREE.DoubleSide
     });
 
     const woodMat = new THREE.MeshStandardMaterial({
       map: this.pbr.wood.map,
       normalMap: this.pbr.wood.normalMap,
-      roughness: 0.78,
+      roughnessMap: this.pbr.wood.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
       color: 0x5c4a3c
     });
 
     const ironMat = new THREE.MeshStandardMaterial({
       color: 0x161d24,
-      roughness: 0.52,
-      metalness: 0.78
+      roughness: 0.62,
+      metalness: 0.72,
+      envMapIntensity: 0.35
     });
 
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xcca14a,
-      roughness: 0.25,
-      metalness: 0.88
+      roughness: 0.34,
+      metalness: 0.85,
+      envMapIntensity: 0.5
     });
 
     // Foundation stone plinth anchoring seamlessly into plateau y = 0 (world y = 22)
@@ -930,12 +970,9 @@ class LastLighthouseCinematic {
     ring1.receiveShadow = true;
     this.lighthouseGroup.add(ring1);
 
-    // Portal stone arch header (y: 6.1..8.6 over doorway +Z)
-    const lintel = new THREE.Mesh(
-      new THREE.CylinderGeometry(8.85, 9.02, 2.5, 8, 1, false, -0.29, 0.58),
-      extMasonryMat
-    );
-    lintel.position.y = 7.35;
+    // Portal stone lintel beam spanning cleanly over doorway +Z (eliminates cap wedge bevel)
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.55, 2.4, 1.5), extMasonryMat);
+    lintel.position.set(0, 7.35, 9.0);
     lintel.castShadow = true;
     this.lighthouseGroup.add(lintel);
 
@@ -951,7 +988,10 @@ class LastLighthouseCinematic {
     const doorOakMat = new THREE.MeshStandardMaterial({
       map: this.pbr.wood.map,
       normalMap: this.pbr.wood.normalMap,
-      roughness: 0.72,
+      roughnessMap: this.pbr.wood.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
       color: 0x7d5e43
     });
 
@@ -1427,17 +1467,23 @@ class LastLighthouseCinematic {
       map: this.pbr.skin.map,
       normalMap: this.pbr.skin.normalMap,
       roughnessMap: this.pbr.skin.roughnessMap,
-      roughness: 0.42
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.12
     });
     const woolMat = new THREE.MeshStandardMaterial({
       color: 0x161d26,
-      roughness: 0.92
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.06
     });
     const gauzeMat = new THREE.MeshStandardMaterial({
       map: this.pbr.gauze.map,
       normalMap: this.pbr.gauze.normalMap,
       roughnessMap: this.pbr.gauze.roughnessMap,
-      roughness: 0.72
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.08
     });
 
     const createHandArm = (isLeft) => {
@@ -1640,9 +1686,9 @@ class LastLighthouseCinematic {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34, // controlled bloom for lighthouse beam, crimson eyes, vacuum tubes & CRT
-      0.55, // crisp tight glow radius
-      0.88  // high threshold preventing ocean/moon whiteout washes
+      0.24, // restrained optical halation strictly on lantern bulb, red eyes & CRT emissives
+      0.45,
+      0.94  // high luminosity threshold so rocks, wet sand, ocean & walls never glow like chrome
     );
     this.composer.addPass(this.bloomPass);
 
