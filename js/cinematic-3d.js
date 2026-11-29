@@ -349,6 +349,12 @@ class CinematicHorrorEngine {
   buildInteriors() {
     this.interiorGroup = new THREE.Group();
 
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x0a0f14,
+      roughness: 0.5,
+      metalness: 0.8
+    });
+
     // ── FLOOR 1: ENTRANCE RELICS ────────────────────────────
     const floor1Y = 7.0;
     // Stone flagged floor

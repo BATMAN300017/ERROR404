@@ -127,6 +127,9 @@ function runTests() {
 
       // ── TEST 13: 3D Cinematic Horror Engine & Assets
       assert(fs.existsSync(path.join(__dirname, 'js/vendor/three.module.js')), `Three.js ES module exists locally in js/vendor/`);
+      assert(fs.existsSync(path.join(__dirname, 'js/vendor/three.core.js')), `Three.js core engine exists locally in js/vendor/`);
+      assert(fs.existsSync(path.join(__dirname, 'favicon.ico')), `favicon.ico exists in root`);
+      assert(fs.existsSync(path.join(__dirname, 'favicon.svg')), `favicon.svg exists in root`);
       assert(fs.existsSync(path.join(__dirname, 'js/cinematic-3d.js')), `Cinematic 3D Horror engine script exists`);
       assert(fs.existsSync(path.join(__dirname, 'js/horror-audio.js')), `Atmospheric Horror Web Audio engine script exists`);
       assert(htmlContent.includes('id="webglCanvas"'), `HTML contains 3D WebGL canvas #webglCanvas`);
