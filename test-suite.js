@@ -100,16 +100,30 @@ function runTests() {
       assert(htmlContent.includes('openingEscape'), `Opening screen contains accessible return to safe waters link`);
 
       // ── TEST 9: Hosting configuration files present
-      const configFiles = ['404.html', 'vercel.json', 'netlify.toml', '_redirects', '.htaccess', 'nginx.conf'];
+      const configFiles = ['404.html', 'vercel.json', 'netlify.toml', '_redirects', '.htaccess', 'nginx.conf', 'wrangler.jsonc'];
       configFiles.forEach(file => {
         const exists = fs.existsSync(path.join(__dirname, file));
         assert(exists, `Hosting configuration file '${file}' exists`);
       });
 
-      // ── TEST 10: 404.html is an actual full experience (not a redirect)
+      // ── TEST 10: Cloudflare Wrangler configuration validity
+      const wranglerContent = fs.readFileSync(path.join(__dirname, 'wrangler.jsonc'), 'utf-8');
+      assert(wranglerContent.includes('"not_found_handling": "404-page"') || wranglerContent.includes('"not_found_handling":"404-page"'), `wrangler.jsonc configures not_found_handling = "404-page"`);
+      assert(wranglerContent.includes('"directory": "."') || wranglerContent.includes('"directory":"."'), `wrangler.jsonc points assets directory to production root "."`);
+
+      // ── TEST 11: Cloudflare _redirects validity (No invalid 404 status codes)
+      const redirectsContent = fs.readFileSync(path.join(__dirname, '_redirects'), 'utf-8');
+      const lines = redirectsContent.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+      const has404Rule = lines.some(l => /\b404\b/.test(l));
+      assert(!has404Rule, `_redirects contains NO invalid HTTP 404 rules (Cloudflare code 100324 prevented)`);
+
+      // ── TEST 12: 404.html is an actual full experience (not a redirect) and has root-relative assets
       const page404Content = fs.readFileSync(path.join(__dirname, '404.html'), 'utf-8');
       assert(!page404Content.includes('http-equiv="refresh"'), `404.html does NOT redirect with http-equiv refresh`);
       assert(page404Content.includes('THE LAST LIGHTHOUSE'), `404.html contains the full Last Lighthouse experience`);
+      assert(page404Content.includes('<base href="/" />'), `404.html specifies <base href="/" /> for deep path asset resolution`);
+      assert(page404Content.includes('href="/css/main.css"'), `404.html uses root-relative stylesheet link`);
+      assert(page404Content.includes('src="/js/app.js"'), `404.html uses root-relative script links`);
 
       console.log(`\n======================================================`);
       console.log(`Test Results: ${passed} passed, ${failed} failed`);

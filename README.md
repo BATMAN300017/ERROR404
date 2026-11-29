@@ -163,7 +163,8 @@ ERROR404/
 ├── package.json            — Project scripts (npm start, npm test)
 ├── vercel.json             — Vercel routing configuration (status: 404)
 ├── netlify.toml            — Netlify routing configuration (status = 404)
-├── _redirects              — Netlify redirect rule (/* /404.html 404)
+├── wrangler.jsonc          — Cloudflare Workers Static Assets configuration (not_found_handling = "404-page")
+├── _redirects              — Cloudflare Pages / Workers redirects configuration
 ├── .htaccess               — Apache 404 error document rule
 ├── nginx.conf              — Nginx 404 error page reference snippet
 ├── README.md               — Documentation, architecture, and testing guide
