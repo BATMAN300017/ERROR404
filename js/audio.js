@@ -168,6 +168,25 @@ const LighthouseAudio = (() => {
     osc.stop(now + 0.2);
   }
 
+  function transitionToVoid() {
+    if (!ctx || !running) return;
+    const now = ctx.currentTime;
+    // Fade out radio static if any
+    silenceRadio();
+
+    // Create an ethereal, low melancholic drone for the void
+    const droneOsc = ctx.createOscillator();
+    const droneGain = ctx.createGain();
+    droneOsc.type = 'sine';
+    droneOsc.frequency.setValueAtTime(65.41, now); // C2 low fundamental
+    droneGain.gain.setValueAtTime(0, now);
+    droneGain.gain.linearRampToValueAtTime(0.045, now + 4);
+
+    droneOsc.connect(droneGain);
+    droneGain.connect(masterGain);
+    droneOsc.start(now);
+  }
+
   function enable() {
     _init();
     if (ctx.state === 'suspended') ctx.resume();
@@ -201,6 +220,7 @@ const LighthouseAudio = (() => {
     silenceRadio,
     playDiscoveryChime,
     playStep,
+    transitionToVoid,
   };
 })();
 

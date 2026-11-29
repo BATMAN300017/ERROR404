@@ -384,6 +384,36 @@
           <button class="action-btn action-btn--subtle" id="returnShoreBtn">Return to Shore</button>
         </div>
       </div>
+
+      <!-- ── Climax Overlay (Emerges as terminal reveals truth) -->
+      <div class="climax-overlay" id="climaxOverlay" aria-live="polite" style="display: none;">
+        <div class="climax-narrative" id="climaxNarrative">
+          <p class="climax-line" id="narrativeLine1">You thought you were looking for a place.</p>
+          <p class="climax-line" id="narrativeLine2">But this place was never there.</p>
+          <p class="climax-line" id="narrativeLine3">Every lost page needs somewhere to disappear.</p>
+          <p class="climax-line" id="narrativeLine4">This is where they end up.</p>
+          <p class="climax-line climax-line--truth" id="narrativeLine5">THE LIGHTHOUSE IS THE ERROR.</p>
+        </div>
+
+        <div class="climax-verdict" id="climaxVerdict" style="display: none;">
+          <h1 class="climax-headline">"YOU WERE NEVER MEANT TO EXIST HERE."</h1>
+          <p class="climax-subheadline">THE LIGHT IS STILL ON.</p>
+
+          <div class="climax-choices" id="climaxChoices">
+            <button class="climax-btn" id="returnWorldBtn">[ RETURN TO THE REAL WORLD ]</button>
+            <button class="climax-btn climax-btn--alt" id="stayLongerBtn">[ STAY A LITTLE LONGER ]</button>
+          </div>
+
+          <!-- Hidden final revelation upon choosing to stay -->
+          <div class="final-lingering" id="finalLingering" style="display: none;">
+            <blockquote class="lingering-inscription">
+              "Somewhere, another light has just turned on."
+            </blockquote>
+            <p class="lingering-thought">If this place never existed, why did it remember you?</p>
+            <button class="climax-btn" id="finalExitBtn">[ RETURN TO THE REAL WORLD ]</button>
+          </div>
+        </div>
+      </div>
     </section>
 
   </main>

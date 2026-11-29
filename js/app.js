@@ -166,6 +166,21 @@
   const descendFloor4Btn = document.getElementById('descendFloor4Btn');
   const returnShoreBtn   = document.getElementById('returnShoreBtn');
 
+  // Climax & Ending
+  const climaxOverlay    = document.getElementById('climaxOverlay');
+  const climaxNarrative  = document.getElementById('climaxNarrative');
+  const narrativeLine1   = document.getElementById('narrativeLine1');
+  const narrativeLine2   = document.getElementById('narrativeLine2');
+  const narrativeLine3   = document.getElementById('narrativeLine3');
+  const narrativeLine4   = document.getElementById('narrativeLine4');
+  const narrativeLine5   = document.getElementById('narrativeLine5');
+  const climaxVerdict    = document.getElementById('climaxVerdict');
+  const climaxChoices    = document.getElementById('climaxChoices');
+  const returnWorldBtn   = document.getElementById('returnWorldBtn');
+  const stayLongerBtn    = document.getElementById('stayLongerBtn');
+  const finalLingering   = document.getElementById('finalLingering');
+  const finalExitBtn     = document.getElementById('finalExitBtn');
+
   // Universal Discovery Modal
   const discoveryModal   = document.getElementById('discoveryModal');
   const discoveryEyebrow = document.getElementById('discoveryEyebrow');
@@ -285,6 +300,11 @@
     terminalPowerBtn?.addEventListener('click', activateTerminal);
     descendFloor4Btn?.addEventListener('click', () => goToFloor(4));
     returnShoreBtn?.addEventListener('click', () => SceneManager.transitionTo('exterior'));
+
+    // Final Revelation & Ending choices
+    returnWorldBtn?.addEventListener('click', navigateHome);
+    stayLongerBtn?.addEventListener('click', onStayLonger);
+    finalExitBtn?.addEventListener('click', navigateHome);
 
     // Discovery Modal Close
     discoveryCloseBtn?.addEventListener('click', closeDiscoveryModal);
@@ -501,10 +521,11 @@
   }
 
   // ══════════════════════════════════════════════════════════════
-  // FLOOR 5: COMPUTER TERMINAL ACTIVATION
+  // FLOOR 5: COMPUTER TERMINAL ACTIVATION & FINAL REVELATION
   // ══════════════════════════════════════════════════════════════
 
   function activateTerminal() {
+    if (!terminalPowerBtn) return;
     terminalPowerBtn.disabled = true;
     terminalIdle.style.display = 'none';
     terminalActive.style.display = 'block';
@@ -516,30 +537,113 @@
     const arrivalChoiceNum = LighthouseState.get('arrivalChoice') || 4;
     const choiceText = CHOICE_TEXTS[arrivalChoiceNum] || CHOICE_TEXTS[4];
 
-    const lines = [
-      "> CARRIER BEACON DETECTED: 404.5 MHz",
-      "> INITIALIZING KERNEL DIAGNOSTIC...",
-      "> GEOGRAPHIC POSITION: [NULL / BEYOND MAPPED BOUNDARIES]",
-      "> SECTOR SURVEY: NO SHIPS IN VICINITY. ZERO CONTACT.",
-      `> RECALLING VISITOR INPUT: "${choiceText}"`,
-      "> MATCH CONFIRMED: VISITOR LOCATED WITHIN ERROR 404 REALM.",
-      "> THE LIGHTHOUSE DOES NOT GUIDE SHIPS HOME.",
-      "> IT PRESERVES THE PLACES THAT WERE NEVER SUPPOSED TO EXIST.",
-      "> [SYSTEM STANDBY — AWAITING DEEPER AUTHORIZATION]",
-    ];
+    // Phase 1: Terminal monitor flickers on
+    terminalLog.textContent = 'SYSTEM RECOVERING...\n';
 
-    let lineIndex = 0;
-    terminalLog.textContent = '';
+    setTimeout(() => {
+      terminalLog.textContent += 'LOCATION: UNKNOWN\n';
+    }, 800);
 
-    function printNextLine() {
-      if (lineIndex < lines.length) {
-        terminalLog.textContent += lines[lineIndex] + '\n\n';
-        lineIndex++;
-        setTimeout(printNextLine, 650);
+    setTimeout(() => {
+      terminalLog.textContent += 'SIGNAL: UNSTABLE\n\n';
+    }, 1800);
+
+    // Phase 2: 404 THIS PLACE DOES NOT EXIST
+    setTimeout(() => {
+      terminalLog.textContent += '404\nTHIS PLACE DOES NOT EXIST.\n\n';
+
+      // ENVIRONMENT TRANSFORMATION BEGINS
+      // Lighthouse beam stops rotating, ocean still, fog vanishes, dark void appears
+      window.Floor5Canvas?.startVoidTransition();
+      LighthouseAudio.transitionToVoid();
+    }, 3200);
+
+    // Phase 3: The Terminal reveals the system truth
+    setTimeout(() => {
+      terminalLog.textContent += 'SYSTEM: UNKNOWN\n';
+      terminalLog.textContent += 'LOCATION: UNDEFINED\n';
+      terminalLog.textContent += 'REALITY STATUS: NOT FOUND\n';
+      terminalLog.textContent += 'PAGE STATUS: NEVER EXISTED\n';
+      terminalLog.textContent += 'VISITOR STATUS: UNEXPECTED\n\n';
+    }, 5400);
+
+    // Phase 4: Recalling visitor's original selected answer
+    setTimeout(() => {
+      terminalLog.textContent += `ORIGIN:\n"${choiceText}"\n`;
+    }, 7600);
+
+    // Phase 5: Fade in the Final Narrative sequence over the void
+    setTimeout(() => {
+      startFinalNarrative();
+    }, 10200);
+  }
+
+  function startFinalNarrative() {
+    // Hide HUD navigation for maximum cinematic immersion
+    if (hudFloorNav) hudFloorNav.style.display = 'none';
+
+    if (!climaxOverlay) return;
+    climaxOverlay.style.display = 'flex';
+
+    // Trigger visual fade-in of overlay
+    requestAnimationFrame(() => {
+      climaxOverlay.classList.add('is-visible');
+    });
+
+    // Reveal final narrative lines gradually with deliberate pauses
+    setTimeout(() => narrativeLine1?.classList.add('is-visible'), 1200);
+    setTimeout(() => narrativeLine2?.classList.add('is-visible'), 3200);
+    setTimeout(() => narrativeLine3?.classList.add('is-visible'), 5200);
+    setTimeout(() => narrativeLine4?.classList.add('is-visible'), 7200);
+    setTimeout(() => {
+      narrativeLine5?.classList.add('is-visible');
+      LighthouseAudio.playDiscoveryChime();
+    }, 9600);
+
+    // Climax Verdict: "YOU WERE NEVER MEANT TO EXIST HERE."
+    setTimeout(() => {
+      // Softly dim the preceding narrative lines to focus attention on the verdict
+      if (climaxNarrative) {
+        climaxNarrative.style.opacity = '0.35';
+        climaxNarrative.style.transition = 'opacity 2.5s var(--ease-cinematic)';
       }
+
+      if (climaxVerdict) {
+        climaxVerdict.style.display = 'flex';
+        requestAnimationFrame(() => {
+          climaxVerdict.classList.add('is-visible');
+        });
+      }
+    }, 12800);
+  }
+
+  function onStayLonger() {
+    if (climaxChoices) climaxChoices.style.display = 'none';
+    if (finalLingering) {
+      finalLingering.style.display = 'flex';
+      requestAnimationFrame(() => {
+        finalLingering.classList.add('is-visible');
+      });
+      LighthouseAudio.playDiscoveryChime();
+    }
+  }
+
+  function navigateHome() {
+    // Cinematic fade to black and return to homepage
+    const overlay = document.getElementById('transitionOverlay');
+    if (overlay) {
+      overlay.classList.remove('fade-out');
+      overlay.classList.add('fade-in');
     }
 
-    printNextLine();
+    setTimeout(() => {
+      // Determine homepage URL
+      const currentPath = window.location.pathname;
+      const homeUrl = currentPath.includes('/ERROR404')
+        ? '/ERROR404/'
+        : '/';
+      window.location.href = homeUrl;
+    }, 1600);
   }
 
   // ══════════════════════════════════════════════════════════════

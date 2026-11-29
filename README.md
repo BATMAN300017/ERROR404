@@ -64,12 +64,27 @@ An interactive, spatial narrative built with pure HTML, CSS, and modern JavaScri
   - `404.7 MHz`: *"This station doesn't exist."*
   - `404.9 MHz`: *"The ocean is not outside."*
 
-### Floor 5 — The Lantern Room
+### Floor 5 — The Lantern Room & The Final Revelation
 - 360-degree panoramic glass room with storm rain streaking down the panes.
 - Massive rotating Fresnel lens assembly casting sweeps of cold blue light across the room.
 - Central CRT computer terminal.
 - Wall inscription: *"If you made it this far, you already know something is wrong."*
-- Interacting with `[ INITIALIZE TERMINAL ]` boots a green phosphor CRT terminal echoing the visitor's original choice.
+- **Terminal Activation & Truth**:
+  - `SYSTEM RECOVERING...` → `404 THIS PLACE DOES NOT EXIST.`
+  - The lighthouse beam stops rotating. The storm ocean becomes unnaturally still and vanishes. The fog disappears. The horizon dissolves into an endless dark void.
+  - Distant floating wireframes of broken webpage containers, ghost image placeholders, and severed HTML text fragments drift silently outside the glass.
+  - Terminal recalls the visitor's original opening answer (`ORIGIN:`).
+  - Progressive narrative reveal:
+    - *"You thought you were looking for a place."*
+    - *"But this place was never there."*
+    - *"Every lost page needs somewhere to disappear."*
+    - *"This is where they end up."*
+    - **THE LIGHTHOUSE IS THE ERROR.**
+- **Climax Screen**:
+  - Full-screen cinematic typography: **"YOU WERE NEVER MEANT TO EXIST HERE."**
+  - Subtitle: **THE LIGHT IS STILL ON.**
+  - `[ RETURN TO THE REAL WORLD ]` — returns safely to the website homepage.
+  - `[ STAY A LITTLE LONGER ]` — reveals the final hidden inscription: *"Somewhere, another light has just turned on."* and the parting question: *"If this place never existed, why did it remember you?"*
 
 ---
 
