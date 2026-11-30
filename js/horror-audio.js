@@ -353,6 +353,55 @@ class HorrorAudioEngine {
     sub.stop(now + 1.6);
   }
 
+  playCreatureCatchImpact() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    // Sudden distorted static shriek + brutal low impact slam fading cleanly into silence
+    const scream = this.ctx.createOscillator();
+    const screamGain = this.ctx.createGain();
+    scream.type = 'sawtooth';
+    scream.frequency.setValueAtTime(1180, now);
+    scream.frequency.exponentialRampToValueAtTime(68, now + 0.95);
+    screamGain.gain.setValueAtTime(0.85, now);
+    screamGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+
+    const impactSub = this.ctx.createOscillator();
+    const impactGain = this.ctx.createGain();
+    impactSub.type = 'sine';
+    impactSub.frequency.setValueAtTime(140, now);
+    impactSub.frequency.exponentialRampToValueAtTime(22, now + 1.6);
+    impactGain.gain.setValueAtTime(0.95, now);
+    impactGain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+    const crunchLen = Math.floor(this.ctx.sampleRate * 0.7);
+    const crunchBuf = this.ctx.createBuffer(1, crunchLen, this.ctx.sampleRate);
+    const data = crunchBuf.getChannelData(0);
+    for (let i = 0; i < crunchLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.18));
+    }
+    const noiseSrc = this.ctx.createBufferSource();
+    noiseSrc.buffer = crunchBuf;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.75, now);
+
+    scream.connect(screamGain);
+    screamGain.connect(this.masterGain);
+    impactSub.connect(impactGain);
+    impactGain.connect(this.masterGain);
+    noiseSrc.connect(nGain);
+    nGain.connect(this.masterGain);
+
+    scream.start(now);
+    impactSub.start(now);
+    noiseSrc.start(now);
+    scream.stop(now + 1.2);
+    impactSub.stop(now + 1.8);
+
+    // Fade environmental audio into eerie silence for 404 Game-Over screen
+    this.setEnvironmentMix('void');
+  }
+
   playInjuredFootstep(surface = 'gravel') {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;

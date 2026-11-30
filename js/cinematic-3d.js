@@ -37,7 +37,7 @@ import {
   createOceanRippleNormalMap,
   createHandSkinAndGauzeTextures,
   createSoftMistTexture,
-  createBloodInscriptionTexture
+  createCarvedBloodInscription
 } from '/js/pbr-textures.js';
 
 import {
@@ -52,6 +52,16 @@ import {
 const LH_X = 64.0;
 const LH_Y = 22.0;
 const LH_Z = -18.0;
+
+// Exact player turn anchor & 180-degree opposite creature spawn
+const ENCOUNTER_X = 2.25;
+const ENCOUNTER_Z = 11.45;
+const _toLhLen = Math.hypot(LH_X - ENCOUNTER_X, LH_Z - ENCOUNTER_Z);
+const DIR_TO_LH_X = (LH_X - ENCOUNTER_X) / _toLhLen;
+const DIR_TO_LH_Z = (LH_Z - ENCOUNTER_Z) / _toLhLen;
+const CREATURE_SPAWN_X = ENCOUNTER_X - DIR_TO_LH_X * 11.8;
+const CREATURE_SPAWN_Z = ENCOUNTER_Z - DIR_TO_LH_Z * 11.8;
+const ESCAPE_DURATION_MS = 3000;
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -145,6 +155,11 @@ class LastLighthouseCinematic {
     this.glitchOverlay = document.getElementById('glitchOverlay');
     this.blackoutOverlay = document.getElementById('blackoutOverlay');
     this.voidEnding = document.getElementById('voidEnding');
+    this.escapePromptOverlay = document.getElementById('escapePromptOverlay');
+    this.escapeTimerFill = document.getElementById('escapeTimerFill');
+    this.escapeMobileTapBtn = document.getElementById('escapeMobileTapBtn');
+    this.gameOverOverlay = document.getElementById('gameOverOverlay');
+    this.restartFilmBtn = document.getElementById('restartFilmBtn');
     this.cinematicLoader = document.getElementById('cinematicLoader');
     this.loaderFill = document.getElementById('loaderFill');
     this.webglFallback = document.getElementById('webglFallback');
@@ -210,6 +225,10 @@ class LastLighthouseCinematic {
     this.isLimping = false;
     this.limpCycle = 0;
     this.jumpScareTriggered = false;
+    this.escapeState = 'idle'; // 'idle' | 'awaiting_input' | 'escaped' | 'caught'
+    this.escapeStartClock = 0;
+    this.caughtTimer = 0;
+    this.gameOverShown = false;
     this.voidDissolving = false;
     this.voidProgress = 0;
     this.lastRadioBeat = -1;
@@ -320,12 +339,45 @@ class LastLighthouseCinematic {
     this.setupPostProcessing();
     this.setLoadingProgress(100);
 
-    // 9. Events (Strictly only Sound Toggle + Responsive Resize; Zero Gameplay/Input)
+    // 9. Events (Resize, Audio Toggle, Timed Space-Bar Escape Interaction, Game-Over Restart)
     window.addEventListener('resize', () => this.onResize());
     if (this.soundToggleBtn) {
       this.soundToggleBtn.addEventListener('click', () => {
         const soundOn = window.HorrorAudio?.toggleSound();
         this.updateSoundButtonUI(soundOn);
+        this.soundToggleBtn.blur();
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === ' ') {
+        // Prevent webpage scrolling or accidental activation of focused controls
+        e.preventDefault();
+        if (e.repeat) return;
+        if (this.escapeState === 'awaiting_input') {
+          const elapsedMs = performance.now() - this.escapeStartClock;
+          if (elapsedMs < ESCAPE_DURATION_MS) {
+            this.triggerEscapeSuccess();
+          }
+        }
+      }
+    }, { passive: false });
+
+    if (this.escapeMobileTapBtn) {
+      this.escapeMobileTapBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (this.escapeState === 'awaiting_input') {
+          const elapsedMs = performance.now() - this.escapeStartClock;
+          if (elapsedMs < ESCAPE_DURATION_MS) {
+            this.triggerEscapeSuccess();
+          }
+        }
+      });
+    }
+
+    if (this.restartFilmBtn) {
+      this.restartFilmBtn.addEventListener('click', () => {
+        this.restartExperience();
       });
     }
 
@@ -337,6 +389,27 @@ class LastLighthouseCinematic {
 
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
+  }
+
+  /**
+   * Build 3D relief decal mesh etched physically into rock or masonry with dried & wet blood grooves
+   */
+  createCarvedInscriptionMesh(lines, planeW, planeH, opts = {}) {
+    const carvePBR = createCarvedBloodInscription(lines, opts);
+    const mat = new THREE.MeshStandardMaterial({
+      map: carvePBR.map,
+      normalMap: carvePBR.normalMap,
+      normalScale: new THREE.Vector2(1.9, 1.9),
+      roughnessMap: carvePBR.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
+      transparent: true,
+      alphaTest: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -3
+    });
+    return new THREE.Mesh(new THREE.PlaneGeometry(planeW, planeH), mat);
   }
 
   updateSoundButtonUI(isOn) {
@@ -552,11 +625,11 @@ class LastLighthouseCinematic {
     slabPivot.lookAt(2.25 - slabX, 1.25 - (slabGround + 0.25), 11.45 - slabZ);
 
     const slabRockGeo = this.createBasaltOutcrop(1.38, 0.92, 0.65, 108);
-    // Slightly flatten front-facing hemisphere (+Z in slabPivot space) so decal wraps cleanly without burying
+    // Clamp and level the front hemisphere (+Z in slabPivot space) so the carved slab rests flush on the moonlit belly
     const srPos = slabRockGeo.attributes.position;
     for (let i = 0; i < srPos.count; i++) {
       const zVal = srPos.getZ(i);
-      if (zVal > 0.24) srPos.setZ(i, 0.24 + (zVal - 0.24) * 0.22);
+      if (zVal > 0.20) srPos.setZ(i, Math.min(0.28, 0.20 + (zVal - 0.20) * 0.14));
     }
     slabRockGeo.computeVertexNormals();
 
@@ -565,29 +638,20 @@ class LastLighthouseCinematic {
     slabRock.receiveShadow = true;
     slabPivot.add(slabRock);
 
-    // Transparent wet blood carved decal resting cleanly centered on the front face
-    const inscrTex = createBloodInscriptionTexture(
+    // Physical 3D hand-carved blood-smeared grooves etched across the basalt face
+    const decalPlane = this.createCarvedInscriptionMesh(
       ['YOU SHOULD NOT', 'HAVE COME HERE.'],
-      { font: '700 54px "Cormorant Garamond", Georgia, serif', color: '#da1c1c', glow: '#550505' }
+      1.56,
+      0.82,
+      { width: 1024, height: 512, scale: 1.12, seed: 404 }
     );
-    const decalMat = new THREE.MeshStandardMaterial({
-      map: inscrTex,
-      transparent: true,
-      roughness: 0.52,
-      metalness: 0.0,
-      envMapIntensity: 0.12,
-      emissive: new THREE.Color(0x4a0505),
-      emissiveMap: inscrTex,
-      emissiveIntensity: 0.55,
-      polygonOffset: true,
-      polygonOffsetFactor: -3
-    });
-    const decalPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.78), decalMat);
-    decalPlane.position.set(0, 0.08, 0.34);
+    decalPlane.position.set(0, 0.18, 0.34);
+    decalPlane.rotation.x = -0.10;
     slabPivot.add(decalPlane);
 
-    const slabAccent = new THREE.PointLight(0x88b0d6, 0.68, 6.0, 1.5);
-    slabAccent.position.set(-0.2, 0.95, 1.5);
+    // Silver-blue grazing moonlight catching the carved basalt fissures and blood grooves
+    const slabAccent = new THREE.PointLight(0x9ac2e8, 5.4, 9.0, 1.3);
+    slabAccent.position.set(-0.35, 1.35, 1.85);
     slabPivot.add(slabAccent);
 
     slabGroup.add(slabPivot);
@@ -820,13 +884,13 @@ class LastLighthouseCinematic {
    * Tall Shadow Creature shrouded in mist with articulated spine & glowing red eyes
    */
   buildShadowCreature() {
-    const cx = -6.8;
-    const cz = 20.5;
+    const cx = CREATURE_SPAWN_X;
+    const cz = CREATURE_SPAWN_Z;
     const cy = getIslandElevation(cx, cz);
 
     this.creatureGroup = new THREE.Group();
-    this.creatureGroup.position.set(cx, cy + 0.15, cz);
-    this.creatureGroup.lookAt(2.25, cy + 0.15, 11.45);
+    this.creatureGroup.position.set(cx, cy + 0.12, cz);
+    this.creatureGroup.lookAt(ENCOUNTER_X, cy + 0.12, ENCOUNTER_Z);
 
     const silhouetteMat = new THREE.MeshStandardMaterial({
       color: 0x04070c,
@@ -835,25 +899,25 @@ class LastLighthouseCinematic {
       envMapIntensity: 0.08
     });
 
-    // Tattered shadow shroud & bowed spectral lower form (fades into mist rather than stiff columns)
+    // Tattered shadow shroud & bowed spectral lower form (smooth taper without blocky waist shelf)
     const shroudPts = [
-      new THREE.Vector2(0.55, 0.0),
-      new THREE.Vector2(0.38, 0.7),
-      new THREE.Vector2(0.24, 1.35),
-      new THREE.Vector2(0.18, 2.0),
+      new THREE.Vector2(0.46, 0.0),
+      new THREE.Vector2(0.36, 0.65),
+      new THREE.Vector2(0.28, 1.35),
+      new THREE.Vector2(0.22, 2.05),
       new THREE.Vector2(0.42, 2.75),
-      new THREE.Vector2(0.32, 3.08),
+      new THREE.Vector2(0.30, 3.08),
       new THREE.Vector2(0.12, 3.28)
     ];
     const torso = new THREE.Mesh(new THREE.LatheGeometry(shroudPts, 16), silhouetteMat);
     this.creatureGroup.add(torso);
 
-    // Jagged lower shadow tatters hanging around waist
+    // Thin elongated spectral tatters tucked cleanly inside waist radius
     for (let tIdx = 0; tIdx < 6; tIdx++) {
       const ang = (tIdx / 6) * Math.PI * 2;
-      const tatter = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.55, 5), silhouetteMat);
-      tatter.position.set(Math.cos(ang) * 0.26, 0.75, Math.sin(ang) * 0.26);
-      tatter.rotation.set(Math.PI, 0, Math.sin(ang) * 0.15);
+      const tatter = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.45, 5), silhouetteMat);
+      tatter.position.set(Math.cos(ang) * 0.21, 0.62, Math.sin(ang) * 0.21);
+      tatter.rotation.set(0.08, ang, Math.sin(ang) * 0.08);
       this.creatureGroup.add(tatter);
     }
 
@@ -1027,27 +1091,21 @@ class LastLighthouseCinematic {
     this.flickerLights.push({ light: doorLanternLight, base: 9.5, speed: 6.2 });
     this.lighthouseGroup.add(lanternHousing, lanternBulb, doorLanternLight);
 
-    // Entrance Blood Carving ("STILL HERE?" + "IT KNOWS YOU ARE HERE.") on left stone pier
-    const doorInscrTex = createBloodInscriptionTexture(
+    // Entrance Hand-Carved Blood Inscription ("STILL HERE?" + "IT KNOWS YOU ARE HERE.") strictly on left masonry pier
+    const doorInscrMesh = this.createCarvedInscriptionMesh(
       ['STILL HERE?', 'IT KNOWS YOU ARE HERE.'],
-      { font: '700 44px "Cormorant Garamond", Georgia, serif', color: '#cc1c1c', glow: '#4f0606' }
+      2.1,
+      1.05,
+      { width: 1024, height: 512, scale: 1.0, seed: 606 }
     );
-    const doorInscrMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.3, 1.15),
-      new THREE.MeshStandardMaterial({
-        map: doorInscrTex,
-        transparent: true,
-        roughness: 0.26,
-        emissive: new THREE.Color(0x420606),
-        emissiveMap: doorInscrTex,
-        emissiveIntensity: 0.65,
-        polygonOffset: true,
-        polygonOffsetFactor: -2
-      })
-    );
-    doorInscrMesh.position.set(-2.55, 2.75, 9.78);
-    doorInscrMesh.rotation.y = -0.22;
+    doorInscrMesh.position.set(-3.98, 2.72, 8.52);
+    doorInscrMesh.rotation.y = -0.42;
     this.lighthouseGroup.add(doorInscrMesh);
+
+    const pierFillLight = new THREE.PointLight(0xff9c48, 4.4, 9.5, 1.35);
+    pierFillLight.position.set(-2.9, 3.3, 11.2);
+    this.flickerLights.push({ light: pierFillLight, base: 4.4, speed: 6.2 });
+    this.lighthouseGroup.add(pierFillLight);
 
     // ── SCENE 07 INTERIOR: ENTRANCE HALL (y: 0..8.5)
     const hallFloor = new THREE.Mesh(new THREE.CylinderGeometry(9.0, 9.0, 0.2, 28), woodMat);
@@ -1078,32 +1136,20 @@ class LastLighthouseCinematic {
     this.compassNeedle.position.set(-2.0, 1.24, -3.0);
     this.lighthouseGroup.add(compassCase, this.compassNeedle);
 
-    // Hall Blood Inscription: "SOME THINGS SHOULD REMAIN LOST."
-    const hallInscrTex = createBloodInscriptionTexture('SOME THINGS SHOULD REMAIN LOST.', {
-      font: '700 34px "Cormorant Garamond", Georgia, serif',
-      color: '#c41a1a',
-      width: 768,
-      height: 220
-    });
-    const hallInscrMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 1.2),
-      new THREE.MeshStandardMaterial({
-        map: hallInscrTex,
-        transparent: true,
-        roughness: 0.28,
-        emissive: new THREE.Color(0x3b0505),
-        emissiveMap: hallInscrTex,
-        emissiveIntensity: 0.5,
-        polygonOffset: true,
-        polygonOffsetFactor: -2
-      })
+    // Hall Hand-Carved Blood Inscription: "SOME THINGS SHOULD REMAIN LOST." on unobstructed right curved wall
+    const hallInscrMesh = this.createCarvedInscriptionMesh(
+      ['SOME THINGS SHOULD', 'REMAIN LOST.'],
+      3.5,
+      1.3,
+      { width: 1024, height: 384, scale: 1.0, seed: 707 }
     );
-    hallInscrMesh.position.set(0, 2.8, -5.8);
+    hallInscrMesh.position.set(4.8, 2.85, -7.2);
+    hallInscrMesh.rotation.y = -0.588;
     this.lighthouseGroup.add(hallInscrMesh);
 
-    const hallLantern = new THREE.PointLight(0xffa448, 5.5, 20.0, 1.3);
-    hallLantern.position.set(0.8, 3.8, -2.5);
-    this.flickerLights.push({ light: hallLantern, base: 5.5, speed: 8.5 });
+    const hallLantern = new THREE.PointLight(0xffa448, 7.2, 24.0, 1.3);
+    hallLantern.position.set(2.4, 3.85, -3.6);
+    this.flickerLights.push({ light: hallLantern, base: 7.2, speed: 8.5 });
     this.lighthouseGroup.add(hallLantern);
 
     // Dripping water drops from hall ceiling
@@ -1162,35 +1208,28 @@ class LastLighthouseCinematic {
     );
     this.lighthouseGroup.add(handrail);
 
-    // Stairwell ambient sconces + Inscription: "THE STAIRS WERE SHORTER BEFORE."
-    [10.0, 17.5, 24.5].forEach(sy => {
+    // Stairwell ambient sconces + Hand-Carved Inscription flush on curved inner wall (-X at theta=PI, y=13.0)
+    [10.0, 14.2, 19.5, 24.5].forEach(sy => {
       const stairSconce = new THREE.PointLight(0x88b4d8, 2.8, 22, 1.25);
-      stairSconce.position.set(1.5, sy, -1.5);
+      stairSconce.position.set(-2.5, sy, -1.5);
       this.lighthouseGroup.add(stairSconce);
     });
 
-    const stairInscrTex = createBloodInscriptionTexture('THE STAIRS WERE SHORTER BEFORE.', {
-      font: '700 32px "Cormorant Garamond", Georgia, serif',
-      color: '#c41a1a',
-      width: 768,
-      height: 220
-    });
-    const stairInscr = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.0, 1.1),
-      new THREE.MeshStandardMaterial({
-        map: stairInscrTex,
-        transparent: true,
-        roughness: 0.3,
-        emissive: new THREE.Color(0x3a0505),
-        emissiveMap: stairInscrTex,
-        emissiveIntensity: 0.5,
-        polygonOffset: true,
-        polygonOffsetFactor: -2
-      })
+    const stairInscr = this.createCarvedInscriptionMesh(
+      ['THE STAIRS WERE', 'SHORTER BEFORE.'],
+      3.6,
+      1.3,
+      { width: 1024, height: 384, scale: 1.0, seed: 808 }
     );
-    stairInscr.position.set(-6.9, 15.6, 0);
+    stairInscr.position.set(-8.15, 13.0, 0);
     stairInscr.rotation.y = Math.PI / 2;
     this.lighthouseGroup.add(stairInscr);
+
+    // Warm grazing stairwell sconce right beside the carved blood letters at h=13.0
+    const stairCarveLight = new THREE.PointLight(0xffa44a, 5.2, 13.0, 1.3);
+    stairCarveLight.position.set(-6.5, 13.5, 1.05);
+    this.flickerLights.push({ light: stairCarveLight, base: 5.2, speed: 7.4 });
+    this.lighthouseGroup.add(stairCarveLight);
 
     // 3. TOWER RING 3 (Window Gallery y: 24.5..32.0) — leaves TRUE open North Sea Window at -Z (theta = PI)
     const winMasonryMat = extMasonryMat.clone();
@@ -1240,32 +1279,19 @@ class LastLighthouseCinematic {
     winGlass.position.set(0, 28.2, -7.3);
     this.lighthouseGroup.add(hBar, winGlass);
 
-    // Window Inscription beside north embrasure: "THOSE SHIPS NEVER REACHED THE SHORE."
-    const winInscrTex = createBloodInscriptionTexture(['THOSE SHIPS NEVER', 'REACHED THE SHORE.'], {
-      font: '700 32px "Cormorant Garamond", Georgia, serif',
-      color: '#c41a1a',
-      width: 640,
-      height: 220
-    });
-    const winInscr = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 0.85),
-      new THREE.MeshStandardMaterial({
-        map: winInscrTex,
-        transparent: true,
-        roughness: 0.3,
-        emissive: new THREE.Color(0x3a0505),
-        emissiveMap: winInscrTex,
-        emissiveIntensity: 0.55,
-        polygonOffset: true,
-        polygonOffsetFactor: -2
-      })
+    // Window Hand-Carved Blood Inscription strictly on the right masonry wall beside window embrasure
+    const winInscr = this.createCarvedInscriptionMesh(
+      ['THOSE SHIPS NEVER', 'REACHED THE SHORE.'],
+      2.45,
+      0.95,
+      { width: 1024, height: 384, scale: 1.0, seed: 909 }
     );
-    winInscr.position.set(2.2, 27.6, -6.3);
-    winInscr.rotation.y = -0.45;
+    winInscr.position.set(4.18, 27.7, -5.65);
+    winInscr.rotation.y = -0.64;
     this.lighthouseGroup.add(winInscr);
 
-    const winLight = new THREE.PointLight(0x7aa6cf, 2.8, 16, 1.4);
-    winLight.position.set(0, 29.0, -5.8);
+    const winLight = new THREE.PointLight(0x88b8e2, 4.4, 16, 1.35);
+    winLight.position.set(2.4, 28.6, -4.4);
     this.lighthouseGroup.add(winLight);
 
     // 4. TOWER RING 4 (Signal Room y: 32.0..44.0)
@@ -1807,6 +1833,7 @@ class LastLighthouseCinematic {
 
   setSubtitles(eyebrow, text) {
     if (!this.subtitlesEl) return;
+    this.subtitlesEl.style.transition = '';
     this.subtitlesEl.innerHTML = `
       <span class="subtitle-eyebrow">${eyebrow}</span>
       <p class="subtitle-text">${text}</p>
@@ -1817,6 +1844,27 @@ class LastLighthouseCinematic {
   }
 
   updateCinematicTimeline(dt) {
+    // Pause timeline clock on the 3.0s timed [ SPACE ] escape prompt, or run the caught jump-scare sequence
+    if (this.escapeState === 'awaiting_input') {
+      const elapsedMs = performance.now() - this.escapeStartClock;
+      const remainingFrac = Math.max(0, Math.min(1, 1 - elapsedMs / ESCAPE_DURATION_MS));
+      if (this.escapeTimerFill) {
+        this.escapeTimerFill.style.transform = `scaleX(${remainingFrac})`;
+      }
+      if (elapsedMs >= ESCAPE_DURATION_MS) {
+        this.triggerEscapeFailure();
+        return;
+      }
+      this.handleSequentialSceneBeats(4, 0.78);
+      this.updateCameraAndCharacter(4, 0.78, dt);
+      return;
+    }
+
+    if (this.escapeState === 'caught') {
+      this.updateCaughtSequence(dt);
+      return;
+    }
+
     this.elapsedTime += dt;
     const t = this.elapsedTime;
 
@@ -1852,6 +1900,135 @@ class LastLighthouseCinematic {
 
     this.handleSequentialSceneBeats(sceneIdx, progress);
     this.updateCameraAndCharacter(sceneIdx, progress, dt);
+  }
+
+  beginEscapeCountdown() {
+    if (this.escapeState !== 'idle') return;
+    this.escapeState = 'awaiting_input';
+    this.escapeStartClock = performance.now();
+
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    if (this.subtitlesEl) {
+      this.subtitlesEl.style.transition = 'opacity 0.14s ease';
+      this.subtitlesEl.classList.remove('is-active');
+    }
+    if (this.escapeTimerFill) {
+      this.escapeTimerFill.style.transform = 'scaleX(1)';
+    }
+    if (this.escapePromptOverlay) {
+      this.escapePromptOverlay.classList.add('is-active');
+      this.escapePromptOverlay.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  triggerEscapeSuccess() {
+    if (this.escapeState !== 'awaiting_input') return;
+    this.escapeState = 'escaped';
+
+    if (this.escapePromptOverlay) {
+      this.escapePromptOverlay.classList.remove('is-active');
+      this.escapePromptOverlay.setAttribute('aria-hidden', 'true');
+    }
+
+    // Disarm countdown and sprint immediately into Scene 05 toward the lighthouse
+    this.elapsedTime = 38.01;
+    this.currentSceneIndex = 5;
+    this.onSceneTransition(5);
+    window.HorrorAudio?.playInjuredFootstep('gravel');
+  }
+
+  triggerEscapeFailure() {
+    if (this.escapeState !== 'awaiting_input') return;
+    this.escapeState = 'caught';
+    this.caughtTimer = 0;
+    this.gameOverShown = false;
+
+    if (this.escapePromptOverlay) {
+      this.escapePromptOverlay.classList.remove('is-active');
+      this.escapePromptOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if (this.subtitlesEl) {
+      this.subtitlesEl.style.transition = 'opacity 0.14s ease';
+      this.subtitlesEl.classList.remove('is-active');
+    }
+
+    window.HorrorAudio?.playCreatureCatchImpact();
+  }
+
+  updateCaughtSequence(dt) {
+    this.caughtTimer += dt;
+    const ct = this.caughtTimer;
+
+    const baseY = getIslandElevation(ENCOUNTER_X, ENCOUNTER_Z) + 1.72;
+    this.camera.position.set(ENCOUNTER_X, baseY, ENCOUNTER_Z);
+
+    const yawLighthouse = Math.atan2(DIR_TO_LH_X, DIR_TO_LH_Z);
+    const whipFrac = smoothstep(0.0, 0.36, ct);
+    const yaw = yawLighthouse - whipFrac * Math.PI;
+
+    const tremorStrength = smoothstep(0.16, 0.72, ct);
+    const shakeX = (Math.random() - 0.5) * 0.12 * tremorStrength;
+    const shakeY = (Math.random() - 0.5) * 0.12 * tremorStrength;
+
+    if (this.creatureGroup) {
+      const surge = smoothstep(0.06, 0.44, ct);
+      const dist = THREE.MathUtils.lerp(3.8, 0.85, surge);
+      const cx = ENCOUNTER_X - DIR_TO_LH_X * dist;
+      const cz = ENCOUNTER_Z - DIR_TO_LH_Z * dist;
+      const groundAtDist = getIslandElevation(cx, cz) + 0.12;
+      // Align red eyes (local y = 3.52) just above camera lens eye height as it fills frame
+      const cy = THREE.MathUtils.lerp(groundAtDist, baseY - 3.44, smoothstep(0.22, 0.44, ct));
+      this.creatureGroup.position.set(cx, cy, cz);
+      this.creatureGroup.lookAt(ENCOUNTER_X, cy, ENCOUNTER_Z);
+      if (this.creatureEyes[2]) {
+        this.creatureEyes[2].intensity = THREE.MathUtils.lerp(2.6, 6.2, surge);
+      }
+    }
+
+    const lookDist = 4.0;
+    const lookY = THREE.MathUtils.lerp(baseY + 0.9, baseY + 0.05, whipFrac);
+    this.camera.lookAt(
+      ENCOUNTER_X + Math.sin(yaw) * lookDist + shakeX,
+      lookY + shakeY,
+      ENCOUNTER_Z + Math.cos(yaw) * lookDist
+    );
+    this.camera.rotation.z += Math.sin(ct * 28.0) * 0.08 * tremorStrength;
+
+    const targetFov = THREE.MathUtils.lerp(54, 66, smoothstep(0.12, 0.44, ct));
+    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 10));
+    this.camera.updateProjectionMatrix();
+
+    if (ct >= 0.22 && ct < 0.85) {
+      this.shaderUniforms.uGlitch.value = 0.92;
+      if (this.glitchOverlay) this.glitchOverlay.classList.add('is-active');
+    } else {
+      this.shaderUniforms.uGlitch.value = 0;
+      if (this.glitchOverlay) this.glitchOverlay.classList.remove('is-active');
+    }
+
+    if (this.blackoutOverlay) {
+      this.blackoutOverlay.style.opacity = `${smoothstep(0.74, 1.12, ct)}`;
+    }
+
+    if (ct >= 1.32 && !this.gameOverShown) {
+      this.gameOverShown = true;
+      if (this.gameOverOverlay) {
+        this.gameOverOverlay.classList.add('is-active');
+        this.gameOverOverlay.setAttribute('aria-hidden', 'false');
+      }
+    }
+  }
+
+  restartExperience() {
+    this.resetWorldState();
+    this.elapsedTime = 0;
+    this.currentSceneIndex = 1;
+    this.onSceneTransition(1);
+    if (this.restartFilmBtn && typeof this.restartFilmBtn.blur === 'function') {
+      this.restartFilmBtn.blur();
+    }
   }
 
   onSceneTransition(idx) {
@@ -2057,46 +2234,94 @@ class LastLighthouseCinematic {
       }
 
       case 4: {
-        // Whip turn 160° toward tall red-eyed creature at (-6.8, y, 20.5) + lunge shock
-        const baseY = getIslandElevation(2.25, 11.45) + 1.72;
-        pos.set(2.25, baseY, 11.45);
-        const cGround = getIslandElevation(-6.8, 20.5);
-        const lookStart = new THREE.Vector3(3.3, 1.5, 9.8);
-        const lookCreature = new THREE.Vector3(-6.8, cGround + 2.35, 20.5);
-        const whip = smoothstep(0.05, 0.36, p);
-        look.lerpVectors(lookStart, lookCreature, whip);
-        targetFov = THREE.MathUtils.lerp(48, 44, whip);
+        // Encounter tall creature opposite lighthouse, lunge scare, then immediate 180° whip turn onto lighthouse
+        const baseY = getIslandElevation(ENCOUNTER_X, ENCOUNTER_Z) + 1.72;
+        const chestPulse = this.escapeState === 'awaiting_input' ? Math.sin(performance.now() * 0.011) * 0.025 : 0;
+        pos.set(ENCOUNTER_X, baseY + chestPulse, ENCOUNTER_Z);
 
-        if (this.creatureGroup) {
-          if (p > 0.62 && !this.jumpScareTriggered) {
-            this.jumpScareTriggered = true;
-            window.HorrorAudio?.playCreatureJumpScare();
+        const cGround = getIslandElevation(CREATURE_SPAWN_X, CREATURE_SPAWN_Z);
+        const yawStart = Math.atan2(3.32 - ENCOUNTER_X, 9.95 - ENCOUNTER_Z);
+        const yawCreature = Math.atan2(-DIR_TO_LH_X, -DIR_TO_LH_Z);
+        let deltaToCreature = yawCreature - yawStart;
+        while (deltaToCreature > Math.PI) deltaToCreature -= Math.PI * 2;
+        while (deltaToCreature < -Math.PI) deltaToCreature += Math.PI * 2;
+
+        if (p < 0.62) {
+          const noticeFrac = smoothstep(0.0, 0.16, p);
+          const yaw = yawStart + deltaToCreature * noticeFrac;
+          const dist = THREE.MathUtils.lerp(3.5, 11.8, noticeFrac);
+          const lookY = THREE.MathUtils.lerp(baseY - 0.5, cGround + 2.55, noticeFrac);
+          look.set(ENCOUNTER_X + Math.sin(yaw) * dist, lookY, ENCOUNTER_Z + Math.cos(yaw) * dist);
+          targetFov = THREE.MathUtils.lerp(46, 42, smoothstep(0.16, 0.48, p));
+
+          if (this.creatureGroup) {
+            if (p > 0.48 && !this.jumpScareTriggered) {
+              this.jumpScareTriggered = true;
+              window.HorrorAudio?.playCreatureJumpScare();
+            }
+            if (p > 0.48) {
+              const lunge = smoothstep(0.48, 0.62, p);
+              const lungeX = ENCOUNTER_X - DIR_TO_LH_X * 3.8;
+              const lungeZ = ENCOUNTER_Z - DIR_TO_LH_Z * 3.8;
+              const lungeY = getIslandElevation(lungeX, lungeZ) + 0.12;
+              this.creatureGroup.position.lerpVectors(
+                new THREE.Vector3(CREATURE_SPAWN_X, cGround + 0.12, CREATURE_SPAWN_Z),
+                new THREE.Vector3(lungeX, lungeY, lungeZ),
+                lunge
+              );
+              this.creatureGroup.lookAt(ENCOUNTER_X, this.creatureGroup.position.y, ENCOUNTER_Z);
+              this.shaderUniforms.uGlitch.value = Math.sin(lunge * Math.PI) * 0.42;
+              targetFov = 55;
+            } else {
+              this.creatureGroup.position.set(CREATURE_SPAWN_X, cGround + 0.12, CREATURE_SPAWN_Z);
+              this.creatureGroup.lookAt(ENCOUNTER_X, cGround + 0.12, ENCOUNTER_Z);
+              this.shaderUniforms.uGlitch.value = 0;
+            }
           }
-          if (p > 0.62) {
-            const lunge = smoothstep(0.62, 0.92, p);
-            this.creatureGroup.position.lerpVectors(
-              new THREE.Vector3(-6.8, cGround + 0.15, 20.5),
-              new THREE.Vector3(-1.5, getIslandElevation(-1.5, 15.2) + 0.15, 15.2),
-              lunge
-            );
-            this.shaderUniforms.uGlitch.value = Math.sin(lunge * Math.PI) * 0.48;
-            targetFov = 58;
-          } else {
-            this.shaderUniforms.uGlitch.value = 0;
+        } else {
+          // Immediate 180-degree panic turn onto the lighthouse up the headland
+          this.shaderUniforms.uGlitch.value = 0;
+          const turn180 = smoothstep(0.62, 0.78, p);
+          const yaw = yawCreature + turn180 * Math.PI;
+          const lookDist = THREE.MathUtils.lerp(11.8, _toLhLen, turn180);
+          const lookY = THREE.MathUtils.lerp(cGround + 2.55, LH_Y + 24.0, turn180);
+          look.set(ENCOUNTER_X + Math.sin(yaw) * lookDist, lookY, ENCOUNTER_Z + Math.cos(yaw) * lookDist);
+          targetFov = this.escapeState === 'awaiting_input'
+            ? 54 + Math.sin(performance.now() * 0.008) * 1.1
+            : 54;
+
+          if (this.armLeft && this.armRight) {
+            const raise = smoothstep(0.62, 0.78, p);
+            this.armLeft.position.set(-0.24, -0.38 + raise * 0.08, -0.44);
+            this.armLeft.rotation.set(-0.28 * raise, 0.14, -0.08);
+            this.armRight.position.set(0.26, -0.4 + raise * 0.08, -0.45);
+            this.armRight.rotation.set(-0.24 * raise, -0.1, 0.06);
+          }
+
+          if (p >= 0.78 && this.escapeState === 'idle') {
+            this.beginEscapeCountdown();
           }
         }
         break;
       }
 
       case 5: {
-        // Injured limping run along ridge trail up to lighthouse plateau
+        // Injured limping run along ridge trail up to lighthouse plateau while creature remains behind in fog
         this.shaderUniforms.uGlitch.value = 0;
         const { x, z } = sampleTrailXZ(ease * 0.94);
         const gY = getIslandElevation(x, z);
         pos.set(x, gY + 1.72 - limpBob, z);
 
-        // Gaze lifts toward glowing rotating beacon then focuses on arched entrance portal
-        const lookTargetY = THREE.MathUtils.lerp(LH_Y + 48.0, LH_Y + 5.5, ease * ease);
+        if (this.creatureGroup) {
+          const chaseT = Math.max(0, ease * 0.35 - 0.06);
+          const cPt = sampleTrailXZ(chaseT);
+          const cY = getIslandElevation(cPt.x - DIR_TO_LH_X * 5.0, cPt.z - DIR_TO_LH_Z * 5.0) + 0.12;
+          this.creatureGroup.position.set(cPt.x - DIR_TO_LH_X * 5.0, cY, cPt.z - DIR_TO_LH_Z * 5.0);
+          this.creatureGroup.lookAt(x, cY, z);
+        }
+
+        // Seamless continuity from 180-deg lighthouse frame down toward arched doorway
+        const lookTargetY = THREE.MathUtils.lerp(LH_Y + 24.0, LH_Y + 4.8, ease * ease);
         look.set(LH_X, lookTargetY, LH_Z + 8.0);
         targetFov = 54;
 
@@ -2111,15 +2336,15 @@ class LastLighthouseCinematic {
       }
 
       case 6: {
-        // Outside Entrance Portal: wide shot of stone doorway, wall lantern, "STILL HERE?", door creaks open
+        // Outside Entrance Portal: wide shot of left pier ("STILL HERE?"), wooden door, wall lantern
         const stopStart = sampleTrailXZ(0.94);
-        const cx = THREE.MathUtils.lerp(stopStart.x, LH_X - 0.3, ease);
-        const cz = THREE.MathUtils.lerp(LH_Z + 14.8, LH_Z + 11.2, ease);
+        const cx = THREE.MathUtils.lerp(stopStart.x, LH_X - 0.55, ease);
+        const cz = THREE.MathUtils.lerp(LH_Z + 14.8, LH_Z + 11.4, ease);
         pos.set(cx, LH_Y + 2.0, cz);
 
-        // Gaze frames both blood carving on left jamb and glowing amber wall lantern before entering
-        const lookX = THREE.MathUtils.lerp(LH_X - 0.85, LH_X, smoothstep(0.55, 0.95, p));
-        look.set(lookX, LH_Y + 2.85, LH_Z + 8.8);
+        // Gaze frames carved left stone pier clearly before centering on opening oak doorway
+        const lookX = THREE.MathUtils.lerp(LH_X - 2.35, LH_X - 0.15, smoothstep(0.48, 0.95, p));
+        look.set(lookX, LH_Y + 2.75, LH_Z + 8.6);
         targetFov = 54;
 
         if (this.doorPivot) {
@@ -2141,11 +2366,11 @@ class LastLighthouseCinematic {
           LH_Y + 1.85,
           THREE.MathUtils.lerp(LH_Z + 11.0, LH_Z + 2.2, ease)
         );
-        // Pan from salvaged desk (-1.6, -3.2) to illuminated far blood carving (0, -5.8)
+        // Pan from salvaged desk (-1.6, -3.2) onto unobstructed curved wall carving (4.8, 2.85, -7.2)
         look.set(
-          LH_X + THREE.MathUtils.lerp(-1.1, 0.0, ease),
-          LH_Y + THREE.MathUtils.lerp(1.6, 2.75, ease),
-          LH_Z - 5.8
+          LH_X + THREE.MathUtils.lerp(-1.4, 4.45, ease),
+          LH_Y + THREE.MathUtils.lerp(1.55, 2.82, ease),
+          LH_Z + THREE.MathUtils.lerp(-3.2, -7.1, ease)
         );
         targetFov = 52;
 
@@ -2165,25 +2390,33 @@ class LastLighthouseCinematic {
         pos.set(LH_X + Math.cos(theta) * rOrbit, LH_Y + hLocal, LH_Z + Math.sin(theta) * rOrbit);
 
         const lookTheta = theta + 0.72;
-        look.set(LH_X + Math.cos(lookTheta) * 2.4, LH_Y + hLocal + 2.8, LH_Z + Math.sin(lookTheta) * 2.4);
+        const stairLook = new THREE.Vector3(
+          LH_X + Math.cos(lookTheta) * 2.4,
+          LH_Y + hLocal + 2.8,
+          LH_Z + Math.sin(lookTheta) * 2.4
+        );
+        const carvingGlance = Math.sin(smoothstep(0.28, 0.6, ease) * Math.PI);
+        const wallTarget = new THREE.Vector3(LH_X - 8.15, LH_Y + 13.0, LH_Z);
+        look.lerpVectors(stairLook, wallTarget, carvingGlance * 0.88);
         targetFov = 52;
         break;
       }
 
       case 9: {
-        // Floor III Window Gallery: starts past newel column (LH_Z - 2.45) with 100% unobstructed view of North Window & Ghost Ship!
+        // Floor III Window Gallery: starts past newel column (LH_Z - 2.45) with unobstructed right stone wall -> mullions -> Ghost Ship!
         pos.set(
           LH_X,
           LH_Y + 26.8,
-          THREE.MathUtils.lerp(LH_Z - 2.45, LH_Z - 5.4, ease)
+          THREE.MathUtils.lerp(LH_Z - 2.45, LH_Z - 5.2, ease)
         );
-        // Pan from right stone carving ("THOSE SHIPS...") down through mullions onto crippled ghost galleon at (66, 4, -56)
+        // Frame right masonry pier blood carving cleanly before panning left out window onto crippled ghost galleon (66, 4, -56)
+        const panShip = smoothstep(0.28, 0.85, p);
         look.set(
-          LH_X + THREE.MathUtils.lerp(2.0, 1.5, ease),
-          THREE.MathUtils.lerp(LH_Y + 27.4, 7.0, smoothstep(0.22, 0.85, p)),
-          THREE.MathUtils.lerp(LH_Z - 6.8, -56.0, smoothstep(0.2, 0.85, p))
+          LH_X + THREE.MathUtils.lerp(3.6, 0.5, panShip),
+          THREE.MathUtils.lerp(LH_Y + 27.7, 7.0, panShip),
+          THREE.MathUtils.lerp(LH_Z - 5.65, -56.0, panShip)
         );
-        targetFov = 48;
+        targetFov = 50;
         break;
       }
 
@@ -2287,6 +2520,11 @@ class LastLighthouseCinematic {
     this.voidDissolving = false;
     this.voidProgress = 0;
     this.jumpScareTriggered = false;
+    this.isLimping = false;
+    this.escapeState = 'idle';
+    this.escapeStartClock = 0;
+    this.caughtTimer = 0;
+    this.gameOverShown = false;
     this.lastRadioBeat = -1;
     this.lastTerminalBeat = -1;
     this.shaderUniforms.uVoidFactor.value = 0;
@@ -2300,8 +2538,19 @@ class LastLighthouseCinematic {
     if (this.beaconBeamMat) this.beaconBeamMat.uniforms.uIntensity.value = 0.65;
     if (this.doorPivot) this.doorPivot.rotation.y = 0;
     if (this.creatureGroup) {
-      const cy = getIslandElevation(-6.8, 20.5);
-      this.creatureGroup.position.set(-6.8, cy + 0.15, 20.5);
+      const cy = getIslandElevation(CREATURE_SPAWN_X, CREATURE_SPAWN_Z);
+      this.creatureGroup.position.set(CREATURE_SPAWN_X, cy + 0.12, CREATURE_SPAWN_Z);
+      this.creatureGroup.lookAt(ENCOUNTER_X, cy + 0.12, ENCOUNTER_Z);
+      if (this.creatureEyes[2]) this.creatureEyes[2].intensity = 2.6;
+    }
+    if (this.escapePromptOverlay) {
+      this.escapePromptOverlay.classList.remove('is-active');
+      this.escapePromptOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if (this.escapeTimerFill) this.escapeTimerFill.style.transform = 'scaleX(1)';
+    if (this.gameOverOverlay) {
+      this.gameOverOverlay.classList.remove('is-active');
+      this.gameOverOverlay.setAttribute('aria-hidden', 'true');
     }
     if (this.glitchOverlay) this.glitchOverlay.classList.remove('is-active');
     if (this.voidEnding) this.voidEnding.classList.remove('is-active');

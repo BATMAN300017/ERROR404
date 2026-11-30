@@ -45,6 +45,37 @@
       <p class="subtitle-text">There is a place that was never supposed to exist.</p>
     </div>
 
+    <!-- Timed Survival Escape Prompt (Triggered right after 180° turn) -->
+    <div class="escape-prompt-overlay" id="escapePromptOverlay" aria-hidden="true" role="status" aria-live="assertive">
+      <div class="escape-prompt-inner">
+        <p class="escape-main-cmd">PRESS <span class="escape-key">[ SPACE ]</span> TO RUN</p>
+        <p class="escape-sub-cmd">RUN. DON'T LOOK BACK.</p>
+        <div class="escape-timer-track" aria-hidden="true"><div class="escape-timer-fill" id="escapeTimerFill"></div></div>
+        <button type="button" class="escape-mobile-btn" id="escapeMobileTapBtn">[ TAP TO RUN ]</button>
+      </div>
+    </div>
+
+    <!-- Custom Horror 404 Game-Over Screen (Triggered if caught by creature) -->
+    <div class="horror-gameover-overlay" id="gameOverOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="404 Game Over">
+      <div class="gameover-fog" aria-hidden="true"></div>
+      <div class="gameover-noise" aria-hidden="true"></div>
+      <div class="gameover-creature-bg" aria-hidden="true">
+        <svg viewBox="0 0 220 420" class="gameover-silhouette" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M110 38C96 38 89 56 91 74C93 88 99 98 103 105C82 114 70 132 68 158C64 210 56 270 50 326C56 328 63 324 65 294C70 250 75 196 81 162C84 218 82 308 80 415H140C138 308 136 218 139 162C145 196 150 250 155 294C157 324 164 328 170 326C164 270 156 210 152 158C150 132 138 114 117 105C121 98 127 88 129 74C131 56 124 38 110 38Z" fill="#060203"/>
+          <circle cx="101" cy="64" r="3.2" fill="#e61919"/>
+          <circle cx="119" cy="64" r="3.2" fill="#e61919"/>
+        </svg>
+      </div>
+      <div class="gameover-content">
+        <h1 class="gameover-title">404 — YOU DIDN'T MAKE IT.</h1>
+        <p class="gameover-sub">THE LIGHTHOUSE WAS RIGHT THERE.</p>
+        <div class="gameover-actions">
+          <button type="button" class="gameover-restart-btn" id="restartFilmBtn">[ TRY AGAIN ]</button>
+          <a href="/" class="gameover-home-link">Return to safe waters</a>
+        </div>
+      </div>
+    </div>
+
     <!-- Final Void Revelation Overlay (Act 8) -->
     <div class="cinematic-void-ending" id="voidEnding" aria-hidden="true">
       <div class="void-content">

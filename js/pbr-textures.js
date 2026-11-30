@@ -440,66 +440,281 @@ export function createSoftMistTexture(size = 256) {
   return tex;
 }
 
+// Hand-scratched uppercase vector glyph strokes in normalized [0..1, 0..1] cell space
+const SCRATCH_GLYPHS = {
+  A: [[0.12, 0.98, 0.48, 0.04], [0.48, 0.04, 0.88, 0.98], [0.22, 0.62, 0.78, 0.60]],
+  B: [[0.14, 0.04, 0.14, 0.98], [0.14, 0.06, 0.72, 0.12], [0.72, 0.12, 0.78, 0.34], [0.78, 0.34, 0.14, 0.48], [0.14, 0.48, 0.80, 0.62], [0.80, 0.62, 0.74, 0.92], [0.74, 0.92, 0.14, 0.98]],
+  C: [[0.84, 0.16, 0.44, 0.04], [0.44, 0.04, 0.16, 0.30], [0.16, 0.30, 0.16, 0.72], [0.16, 0.72, 0.44, 0.96], [0.44, 0.96, 0.86, 0.86]],
+  D: [[0.14, 0.04, 0.14, 0.98], [0.14, 0.04, 0.66, 0.14], [0.66, 0.14, 0.86, 0.50], [0.86, 0.50, 0.66, 0.88], [0.66, 0.88, 0.14, 0.98]],
+  E: [[0.16, 0.04, 0.16, 0.98], [0.16, 0.04, 0.82, 0.04], [0.16, 0.48, 0.68, 0.48], [0.16, 0.98, 0.84, 0.98]],
+  F: [[0.16, 0.04, 0.16, 0.98], [0.16, 0.04, 0.84, 0.04], [0.16, 0.48, 0.70, 0.48]],
+  G: [[0.82, 0.16, 0.44, 0.04], [0.44, 0.04, 0.14, 0.30], [0.14, 0.30, 0.16, 0.74], [0.16, 0.74, 0.48, 0.96], [0.48, 0.96, 0.86, 0.82], [0.86, 0.82, 0.86, 0.54], [0.86, 0.54, 0.52, 0.54]],
+  H: [[0.16, 0.04, 0.16, 0.98], [0.84, 0.04, 0.84, 0.98], [0.16, 0.50, 0.84, 0.48]],
+  I: [[0.50, 0.04, 0.50, 0.98], [0.24, 0.04, 0.76, 0.04], [0.24, 0.98, 0.76, 0.98]],
+  J: [[0.76, 0.04, 0.76, 0.76], [0.76, 0.76, 0.54, 0.98], [0.54, 0.98, 0.24, 0.84]],
+  K: [[0.16, 0.04, 0.16, 0.98], [0.82, 0.06, 0.18, 0.52], [0.34, 0.44, 0.86, 0.98]],
+  L: [[0.18, 0.04, 0.18, 0.98], [0.18, 0.98, 0.84, 0.98]],
+  M: [[0.12, 0.98, 0.16, 0.04], [0.16, 0.04, 0.50, 0.58], [0.50, 0.58, 0.84, 0.04], [0.84, 0.04, 0.88, 0.98]],
+  N: [[0.16, 0.98, 0.16, 0.04], [0.16, 0.04, 0.84, 0.98], [0.84, 0.98, 0.84, 0.04]],
+  O: [[0.48, 0.04, 0.16, 0.28], [0.16, 0.28, 0.16, 0.74], [0.16, 0.74, 0.48, 0.98], [0.48, 0.98, 0.84, 0.74], [0.84, 0.74, 0.84, 0.28], [0.84, 0.28, 0.48, 0.04]],
+  P: [[0.16, 0.04, 0.16, 0.98], [0.16, 0.04, 0.76, 0.10], [0.76, 0.10, 0.82, 0.36], [0.82, 0.36, 0.16, 0.50]],
+  Q: [[0.48, 0.04, 0.16, 0.28], [0.16, 0.28, 0.16, 0.74], [0.16, 0.74, 0.48, 0.98], [0.48, 0.98, 0.84, 0.74], [0.84, 0.74, 0.84, 0.28], [0.84, 0.28, 0.48, 0.04], [0.58, 0.66, 0.90, 1.02]],
+  R: [[0.16, 0.04, 0.16, 0.98], [0.16, 0.04, 0.74, 0.10], [0.74, 0.10, 0.80, 0.36], [0.80, 0.36, 0.16, 0.48], [0.44, 0.46, 0.86, 0.98]],
+  S: [[0.82, 0.14, 0.46, 0.04], [0.46, 0.04, 0.18, 0.24], [0.18, 0.24, 0.52, 0.48], [0.52, 0.48, 0.82, 0.72], [0.82, 0.72, 0.50, 0.98], [0.50, 0.98, 0.14, 0.86]],
+  T: [[0.10, 0.06, 0.90, 0.06], [0.50, 0.06, 0.50, 0.98]],
+  U: [[0.16, 0.04, 0.16, 0.76], [0.16, 0.76, 0.48, 0.98], [0.48, 0.98, 0.84, 0.76], [0.84, 0.76, 0.84, 0.04]],
+  V: [[0.14, 0.04, 0.50, 0.98], [0.50, 0.98, 0.86, 0.04]],
+  W: [[0.10, 0.04, 0.28, 0.98], [0.28, 0.98, 0.50, 0.42], [0.50, 0.42, 0.72, 0.98], [0.72, 0.98, 0.90, 0.04]],
+  X: [[0.14, 0.04, 0.86, 0.98], [0.86, 0.04, 0.14, 0.98]],
+  Y: [[0.14, 0.04, 0.50, 0.50], [0.86, 0.04, 0.50, 0.50], [0.50, 0.50, 0.50, 0.98]],
+  Z: [[0.14, 0.06, 0.86, 0.06], [0.86, 0.06, 0.14, 0.96], [0.14, 0.96, 0.88, 0.96]],
+  '?': [[0.22, 0.20, 0.46, 0.04], [0.46, 0.04, 0.78, 0.18], [0.78, 0.18, 0.52, 0.48], [0.52, 0.48, 0.48, 0.68], [0.48, 0.84, 0.52, 0.94]],
+  '.': [[0.44, 0.84, 0.56, 0.92], [0.52, 0.82, 0.46, 0.94]],
+  '\'': [[0.52, 0.04, 0.44, 0.30]],
+  ',': [[0.54, 0.82, 0.42, 1.04]],
+  '!': [[0.50, 0.04, 0.50, 0.68], [0.50, 0.84, 0.50, 0.96]],
+  '-': [[0.20, 0.50, 0.80, 0.50]]
+};
+
 /**
- * 7. Transparent Wet-Blood / Scratched Surface Decal Texture
- *    No opaque backing plate—blends naturally over rocks & masonry!
+ * 7. Physical Hand-Scratched / Blood-Smeared Stone Carving Decal Generator
+ *    Produces aligned albedo map + Sobel tangent normalMap + wetness roughnessMap
+ *    using uneven hand-tremor vector strokes (ZERO digital/computer fonts!).
  */
-export function createBloodInscriptionTexture(lines, {
-  width = 768,
-  height = 384,
-  font = '700 54px "Cormorant Garamond", Georgia, serif',
-  color = '#a61414',
-  glow = '#3b0404',
-  dripCount = 14
+export function createCarvedBloodInscription(lines, {
+  width = 1024,
+  height = 512,
+  scale = 1.0,
+  seed = 404
 } = {}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, width, height);
+  const lineList = (Array.isArray(lines) ? lines : [lines]).map(s => String(s).toUpperCase());
+  const heightBuf = new Float32Array(width * height); // recessed stone gouge depth [0..1]
+  const smearBuf = new Float32Array(width * height);  // finger smear & gravity drip blood density [0..1]
+  const wetBuf = new Float32Array(width * height);    // wet blood specular mask [0..1]
 
-  // Subtle grime stain behind carved letters
-  const stain = ctx.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, width * 0.48);
-  stain.addColorStop(0, 'rgba(18, 4, 4, 0.38)');
-  stain.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = stain;
-  ctx.fillRect(0, 0, width, height);
+  const stampScratchDisk = (cx, cy, radius, grooveDepth, bloodAmt, wetAmt) => {
+    const minX = Math.max(0, Math.floor(cx - radius));
+    const maxX = Math.min(width - 1, Math.ceil(cx + radius));
+    const minY = Math.max(0, Math.floor(cy - radius));
+    const maxY = Math.min(height - 1, Math.ceil(cy + radius));
+    const r2 = radius * radius;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= r2) {
+          const w = 1.0 - Math.sqrt(d2) / radius;
+          const idx = y * width + x;
+          // Sharp V-groove profile
+          const g = Math.pow(w, 1.35) * grooveDepth;
+          if (g > heightBuf[idx]) heightBuf[idx] = g;
+          const b = Math.min(1.0, smearBuf[idx] + Math.pow(w, 0.9) * bloodAmt);
+          smearBuf[idx] = b;
+          if (wetAmt > wetBuf[idx]) wetBuf[idx] = wetAmt * w;
+        }
+      }
+    }
+  };
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = font;
+  const traceJaggedStroke = (x0, y0, x1, y1, strokeSeed, radius = 4.2, bleed = 0.85) => {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(6, Math.ceil(dist / 2.2));
+    // Overshoot slightly on sharp frantic knife/stone drags
+    const over = (hash2(strokeSeed, 7, seed) - 0.35) * 0.12;
+    const sx = x0 - (x1 - x0) * over;
+    const sy = y0 - (y1 - y0) * over;
+    const ex = x1 + (x1 - x0) * over;
+    const ey = y1 + (y1 - y0) * over;
 
-  const lineList = Array.isArray(lines) ? lines : [lines];
-  const lineH = 66;
-  const startY = height / 2 - ((lineList.length - 1) * lineH) / 2;
+    const nx = -(ey - sy) / (dist || 1);
+    const ny = (ex - sx) / (dist || 1);
 
-  lineList.forEach((text, i) => {
-    const y = startY + i * lineH;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const midTremble = (fbm2D(t * 7.5 + strokeSeed, strokeSeed * 0.3, 2, seed) - 0.5) * 6.5;
+      const px = sx + (ex - sx) * t + nx * midTremble;
+      const py = sy + (ey - sy) * t + ny * midTremble;
+      // Taper slightly near endpoints so chisel ends look pinched
+      const pinch = Math.sin(Math.min(1, t) * Math.PI) * 0.45 + 0.55;
+      stampScratchDisk(px, py, radius * pinch, 0.92 * pinch, bleed * 0.72, 0.38);
 
-    // Slight jagged double-pass carve look
-    ctx.shadowColor = glow;
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = 'rgba(40, 3, 3, 0.85)';
-    ctx.fillText(text, width / 2 + 2, y + 2);
+      // Occasional ragged double-scratch pass where hand slipped
+      if (i % 4 === 0 && hash2(i, strokeSeed, seed) > 0.65) {
+        stampScratchDisk(px + nx * 3.5, py + ny * 3.5, radius * 0.52, 0.45, bleed * 0.45, 0.25);
+      }
+    }
+  };
 
-    ctx.shadowBlur = 5;
-    ctx.fillStyle = color;
-    ctx.fillText(text, width / 2, y);
+  const traceBloodDrip = (startX, startY, dripSeed) => {
+    const length = 22 + hash2(dripSeed, 31, seed) * 95;
+    const thickness = 1.6 + hash2(dripSeed, 59, seed) * 2.1;
+    let x = startX;
+    for (let dy = 0; dy < length; dy += 2.0) {
+      const y = startY + dy;
+      if (y >= height - 4) break;
+      const t = dy / length;
+      x += (fbm2D(x * 0.08, y * 0.08, 2, dripSeed) - 0.5) * 1.4;
+      const rad = thickness * (1.0 - t * 0.65) + (t > 0.88 ? 1.2 : 0.0); // pooling droplet at tip
+      const wet = 0.72 * (1.0 - t * 0.35);
+      stampScratchDisk(x, y, rad, 0.08, 0.75 * (1.0 - t * 0.4), wet);
+    }
+  };
 
-    // Blood drips descending from letter baselines
-    for (let d = 0; d < dripCount; d++) {
-      const dx = width * 0.2 + hash2(d, i, 77) * width * 0.6;
-      const dripLen = 14 + hash2(i, d, 91) * 44;
-      const grad = ctx.createLinearGradient(dx, y + 18, dx, y + 18 + dripLen);
-      grad.addColorStop(0, 'rgba(145, 16, 16, 0.88)');
-      grad.addColorStop(1, 'rgba(65, 5, 5, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(dx - 1.5, y + 16, 3, dripLen);
+  // Layout all scratched lines organically while guaranteeing all characters stay inside canvas bounds
+  const maxChars = Math.max(...lineList.map(l => l.length), 1);
+  let baseLineH = Math.min(148, (height * 0.72) / Math.max(1, lineList.length)) * scale;
+  let charBaseW = baseLineH * 0.54;
+  const maxAllowedW = width * 0.86;
+  const estLongestW = maxChars * charBaseW * 1.16;
+  if (estLongestW > maxAllowedW) {
+    const shrink = maxAllowedW / estLongestW;
+    charBaseW *= shrink;
+    baseLineH *= shrink;
+  }
+  const startY = height * 0.5 - ((lineList.length - 1) * baseLineH * 1.08) * 0.5;
+
+  lineList.forEach((line, lIdx) => {
+    const estWidth = line.length * charBaseW * 1.12;
+    let cursorX = width * 0.5 - estWidth * 0.5 + (hash2(lIdx, 3, seed) - 0.5) * 14;
+    const lineCenterY = startY + lIdx * baseLineH * 1.08;
+
+    for (let cIdx = 0; cIdx < line.length; cIdx++) {
+      const ch = line[cIdx];
+      const charSeed = lIdx * 131 + cIdx * 37 + seed;
+      const jitterH = baseLineH * (0.82 + hash2(charSeed, 1, seed) * 0.32);
+      const jitterW = charBaseW * (0.84 + hash2(charSeed, 2, seed) * 0.30);
+      const baseOffY = (hash2(charSeed, 3, seed) - 0.5) * baseLineH * 0.18;
+      const slant = (hash2(charSeed, 4, seed) - 0.5) * 0.24;
+
+      if (ch === ' ') {
+        cursorX += charBaseW * (0.68 + hash2(charSeed, 5, seed) * 0.35);
+        continue;
+      }
+
+      const strokes = SCRATCH_GLYPHS[ch] || SCRATCH_GLYPHS['-'];
+      const topY = lineCenterY - jitterH * 0.5 + baseOffY;
+
+      strokes.forEach((seg, sIdx) => {
+        const ax = cursorX + seg[0] * jitterW + (0.5 - seg[1]) * jitterH * slant;
+        const ay = topY + seg[1] * jitterH;
+        const bx = cursorX + seg[2] * jitterW + (0.5 - seg[3]) * jitterH * slant;
+        const by = topY + seg[3] * jitterH;
+
+        traceJaggedStroke(ax, ay, bx, by, charSeed * 19 + sIdx, Math.max(5.2, 7.4 * scale), 0.98);
+
+        // Occasional desperate finger smear & gravity blood drip from bottom of stroke
+        if (sIdx === 0 && hash2(charSeed, 11, seed) > 0.38) {
+          traceBloodDrip((ax + bx) * 0.5, Math.max(ay, by), charSeed + sIdx * 7);
+        }
+      });
+
+      // Uneven finger smear blotch behind jagged strokes
+      if (hash2(charSeed, 17, seed) > 0.42) {
+        const sx = cursorX + jitterW * 0.5;
+        const sy = topY + jitterH * 0.55;
+        stampScratchDisk(sx, sy, jitterW * 0.85, 0.05, 0.42, 0.62);
+      }
+
+      cursorX += jitterW * (1.02 + hash2(charSeed, 9, seed) * 0.26);
     }
   });
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  // Render final Color+Alpha Canvas + Roughness Canvas + Sobel Normal Canvas
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = width;
+  albedoCanvas.height = height;
+  const aCtx = albedoCanvas.getContext('2d');
+  const aImg = aCtx.createImageData(width, height);
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = width;
+  roughCanvas.height = height;
+  const rCtx = roughCanvas.getContext('2d');
+  const rImg = rCtx.createImageData(width, height);
+
+  const normCanvas = document.createElement('canvas');
+  normCanvas.width = width;
+  normCanvas.height = height;
+  const nCtx = normCanvas.getContext('2d');
+  const nImg = nCtx.createImageData(width, height);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      const pIdx = idx * 4;
+
+      const gouge = heightBuf[idx]; // 0 = intact stone, 1 = deep chisel trough
+      const grainBreak = fbm2D(x * 0.14, y * 0.14, 3, seed);
+      const blood = Math.min(1.0, smearBuf[idx] * (0.55 + grainBreak * 0.7));
+      const wet = wetBuf[idx];
+
+      // Only draw visible decal where stone was scratched, smeared, or dripped upon
+      const alphaFloat = Math.min(1.0, gouge * 1.15 + blood * 0.92);
+      if (alphaFloat < 0.03) {
+        aImg.data[pIdx + 3] = 0;
+        rImg.data[pIdx] = rImg.data[pIdx + 1] = rImg.data[pIdx + 2] = 225;
+        rImg.data[pIdx + 3] = 255;
+        nImg.data[pIdx] = 128; nImg.data[pIdx + 1] = 128; nImg.data[pIdx + 2] = 255; nImg.data[pIdx + 3] = 255;
+        continue;
+      }
+
+      // Deep clotted crimson inside gouges -> rich dried & fresh wet arterial blood + chipped pale stone scratch shoulders
+      const deepDark = 1.0 - gouge * 0.16;
+      const freshHighlight = wet * 1.25;
+      const chipRim = (gouge > 0.06 && gouge < 0.44) ? (1.0 - blood) * 118 : 0;
+      const rCol = (138 + freshHighlight * 102) * deepDark * (0.34 + blood * 0.66) + chipRim;
+      const gCol = (14 + freshHighlight * 16) * deepDark * (0.34 + blood * 0.66) + chipRim * 1.04;
+      const bCol = (16 + freshHighlight * 16) * deepDark * (0.34 + blood * 0.66) + chipRim * 1.12;
+
+      aImg.data[pIdx]     = Math.max(0, Math.min(255, Math.floor(rCol)));
+      aImg.data[pIdx + 1] = Math.max(0, Math.min(255, Math.floor(gCol)));
+      aImg.data[pIdx + 2] = Math.max(0, Math.min(255, Math.floor(bCol)));
+      aImg.data[pIdx + 3] = Math.max(0, Math.min(255, Math.floor(alphaFloat * 252)));
+
+      // Wet smears glint subtly (0.24..0.42), dried scratched ridges remain chalky/matte (0.76..0.90)
+      const roughVal = Math.max(0.24, Math.min(0.94, 0.84 - wet * 0.56 + gouge * 0.1));
+      const rByte = Math.floor(roughVal * 255);
+      rImg.data[pIdx] = rImg.data[pIdx + 1] = rImg.data[pIdx + 2] = rByte;
+      rImg.data[pIdx + 3] = 255;
+
+      // Sobel tangent normal from recessed depth (-heightBuf) -> illuminated chiseled lips!
+      const hL = x > 0 ? -heightBuf[idx - 1] : 0;
+      const hR = x < width - 1 ? -heightBuf[idx + 1] : 0;
+      const hT = y > 0 ? -heightBuf[idx - width] : 0;
+      const hB = y < height - 1 ? -heightBuf[idx + width] : 0;
+      const dx = (hR - hL) * 4.5;
+      const dy = (hB - hT) * 4.5;
+      let nx = -dx;
+      let ny = dy;
+      let nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      nImg.data[pIdx]     = Math.floor((nx / len * 0.5 + 0.5) * 255);
+      nImg.data[pIdx + 1] = Math.floor((ny / len * 0.5 + 0.5) * 255);
+      nImg.data[pIdx + 2] = Math.floor((nz / len * 0.5 + 0.5) * 255);
+      nImg.data[pIdx + 3] = 255;
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+
+  const mkTex = (cv, srgb) => {
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    map: mkTex(albedoCanvas, true),
+    normalMap: mkTex(normCanvas, false),
+    roughnessMap: mkTex(roughCanvas, false)
+  };
+}
+
+// Legacy alias preserving compatibility
+export function createBloodInscriptionTexture(lines, opts = {}) {
+  return createCarvedBloodInscription(lines, opts).map;
 }
