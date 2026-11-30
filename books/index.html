@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NIGHT SHELF — Curated Independent Online Bookstore</title>
   <meta name="description" content="Night Shelf is a modern independent online bookstore curating archival print editions across literary fiction, mystery, classics, sci-fi, fantasy, and horror." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -36,6 +36,21 @@
         <a href="#about" class="ns-nav__link">About</a>
       </nav>
 
+      <button
+        type="button"
+        id="mobileMenuBtn"
+        class="ns-menu-toggle"
+        aria-expanded="false"
+        aria-controls="nsMobileNav"
+        aria-label="Toggle bookstore navigation menu"
+      >
+        <svg class="ns-menu-toggle__icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line class="ns-menu-line ns-menu-line--1" x1="4" y1="6.5" x2="20" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <line class="ns-menu-line ns-menu-line--2" x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <line class="ns-menu-line ns-menu-line--3" x1="4" y1="17.5" x2="20" y2="17.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+
       <div class="ns-search-wrap" role="search">
         <label class="sr-only" for="bookSearchInput">Search books by title or author</label>
         <svg class="ns-search__icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -52,6 +67,15 @@
         <button type="button" id="clearSearchBtn" class="ns-search__clear" aria-label="Clear search query" hidden>&times;</button>
       </div>
     </div>
+
+    <nav id="nsMobileNav" class="ns-mobile-nav" aria-label="Mobile bookstore navigation" hidden>
+      <div class="ns-container ns-mobile-nav__inner">
+        <a href="#featured" class="ns-mobile-nav__link">Featured</a>
+        <a href="#categories" class="ns-mobile-nav__link">Categories</a>
+        <a href="#catalog" class="ns-mobile-nav__link">All Books</a>
+        <a href="#about" class="ns-mobile-nav__link">About</a>
+      </div>
+    </nav>
   </header>
 
   <main id="mainContent">

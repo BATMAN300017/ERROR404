@@ -167,6 +167,19 @@ function runTests() {
 
       assert(!booksJsRes.body.includes('window.open') && booksJsRes.body.includes("window.location.assign('/')"), `Bookstore Buy Now actions use same-tab navigation back to '/'`);
 
+      // ── TEST 16: Mobile Responsiveness & Landscape-First Orientation Gate
+      const mainCss = fs.readFileSync(path.join(__dirname, 'css/main.css'), 'utf-8');
+      const cineJs = fs.readFileSync(path.join(__dirname, 'js/cinematic-3d.js'), 'utf-8');
+      assert(htmlContent.includes('viewport-fit=cover') && page404Content.includes('viewport-fit=cover') && booksRes.body.includes('viewport-fit=cover'), `Viewport meta includes viewport-fit=cover across index.html, 404.html, and /books/`);
+      assert(htmlContent.includes('id="rotateOverlay"') && htmlContent.includes('TURN YOUR PHONE SIDEWAYS') && htmlContent.includes('THIS EXPERIENCE IS DESIGNED FOR LANDSCAPE.'), `index.html includes #rotateOverlay landscape instruction`);
+      assert(page404Content.includes('id="rotateOverlay"') && page404Content.includes('TURN YOUR PHONE SIDEWAYS'), `404.html includes #rotateOverlay landscape instruction`);
+      assert(mainCss.includes('.rotate-orientation-overlay') && mainCss.includes('100dvh') && mainCss.includes('overscroll-behavior: none') && mainCss.includes('max-height: 500px'), `main.css defines orientation gate, dvh lock, overscroll lock, and short-landscape rules`);
+      assert(cineJs.includes('syncOrientationState') && cineJs.includes('isPortraitBlockedNow') && cineJs.includes('escapePausedRemainingMs'), `cinematic-3d.js pauses and resumes timeline cleanly across orientation changes`);
+      assert(cineJs.includes('this.isMobileDevice ? 1024 : 2048') && cineJs.includes('this.isMobileDevice ? 750 : 1500'), `cinematic-3d.js adapts shadow map and rain particle density for mobile GPUs`);
+      assert(booksRes.body.includes('id="mobileMenuBtn"') && booksRes.body.includes('id="nsMobileNav"'), `Bookstore HTML includes accessible collapsible mobile navigation toggle and drawer`);
+      assert(booksCssRes.body.includes('overflow-x: clip') && booksCssRes.body.includes('@media (max-width: 600px)') && booksCssRes.body.includes('@media (max-width: 359px)'), `Bookstore CSS implements overflow lock, 2-column phone grid, and <360px 1-column fallback`);
+      assert(booksJsRes.body.includes('setMobileNavOpen'), `Bookstore JS wires collapsible mobile navigation drawer toggle`);
+
       console.log(`\n======================================================`);
       console.log(`Test Results: ${passed} passed, ${failed} failed`);
       console.log(`======================================================\n`);

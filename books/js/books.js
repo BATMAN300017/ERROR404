@@ -185,6 +185,9 @@ class NightShelfStore {
     this.emptyState = document.getElementById('emptyState');
     this.searchInput = document.getElementById('bookSearchInput');
     this.clearSearchBtn = document.getElementById('clearSearchBtn');
+    this.mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    this.mobileNav = document.getElementById('nsMobileNav');
+    this.mobileNavLinks = Array.from(document.querySelectorAll('.ns-mobile-nav__link'));
     this.categoryButtons = Array.from(document.querySelectorAll('.ns-cat-pill'));
     this.footerCategoryLinks = Array.from(document.querySelectorAll('[data-footer-cat]'));
     this.resetFiltersBtn = document.getElementById('resetFiltersBtn');
@@ -344,6 +347,15 @@ class NightShelfStore {
     if (this.modalCloseBtn) this.modalCloseBtn.focus();
   }
 
+  setMobileNavOpen(isOpen) {
+    if (!this.mobileNav || !this.mobileMenuBtn) return;
+    const open = Boolean(isOpen);
+    this.mobileNav.hidden = !open;
+    this.mobileNav.classList.toggle('is-open', open);
+    this.mobileMenuBtn.classList.toggle('is-open', open);
+    this.mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   closeModal() {
     if (!this.modalBackdrop) return;
     this.modalBackdrop.classList.remove('is-open');
@@ -354,6 +366,34 @@ class NightShelfStore {
   }
 
   bindEvents() {
+    if (this.mobileMenuBtn && this.mobileNav) {
+      this.mobileMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextOpen = this.mobileNav.hidden;
+        this.setMobileNavOpen(nextOpen);
+      });
+
+      this.mobileNavLinks.forEach((link) => {
+        link.addEventListener('click', () => this.setMobileNavOpen(false));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (
+          !this.mobileNav.hidden &&
+          !this.mobileNav.contains(e.target) &&
+          !this.mobileMenuBtn.contains(e.target)
+        ) {
+          this.setMobileNavOpen(false);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 820 && !this.mobileNav.hidden) {
+          this.setMobileNavOpen(false);
+        }
+      });
+    }
+
     this.categoryButtons.forEach((btn) => {
       btn.addEventListener('click', () => this.setCategory(btn.dataset.category || 'All'));
     });
@@ -406,8 +446,13 @@ class NightShelfStore {
     }
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.modalBackdrop?.classList.contains('is-open')) {
-        this.closeModal();
+      if (e.key === 'Escape') {
+        if (this.modalBackdrop?.classList.contains('is-open')) {
+          this.closeModal();
+        } else if (this.mobileNav && !this.mobileNav.hidden) {
+          this.setMobileNavOpen(false);
+          this.mobileMenuBtn?.focus();
+        }
       }
     });
   }

@@ -635,6 +635,17 @@ class HorrorAudioEngine {
     this.currentCadence = cadence;
   }
 
+  setOrientationPaused(paused) {
+    if (!this.initialized || !this.ctx || this.isMuted) return;
+    try {
+      if (paused && this.ctx.state === 'running') {
+        this.ctx.suspend();
+      } else if (!paused && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    } catch (_) {}
+  }
+
   toggleSound() {
     if (!this.initialized) this.init();
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();

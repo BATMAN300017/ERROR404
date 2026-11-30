@@ -164,10 +164,13 @@ class LastLighthouseCinematic {
     this.restartFilmBtn = document.getElementById('restartFilmBtn');
     this.openingGateOverlay = document.getElementById('openingGateOverlay');
     this.enterLighthouseBtn = document.getElementById('enterLighthouseBtn');
+    this.rotateOverlay = document.getElementById('rotateOverlay');
     this.cctvEscapeKeyBtn = document.getElementById('cctvEscapeKeyBtn');
     this.cinematicLoader = document.getElementById('cinematicLoader');
     this.loaderFill = document.getElementById('loaderFill');
     this.webglFallback = document.getElementById('webglFallback');
+
+    document.documentElement.classList.add('is-cinematic-active');
 
     this.scene = null;
     this.camera = null;
@@ -233,6 +236,11 @@ class LastLighthouseCinematic {
     // Runtime state
     this.hasEnteredLighthouse = false;
     this.escapeKeyNavigating = false;
+    this.isMobileDevice = this.detectMobileDevice();
+    this.isPortraitBlocked = false;
+    this.escapePausedRemainingMs = null;
+    this._orientationResizeTimer = null;
+    this._initialFrameRendered = false;
     this.isLimping = false;
     this.limpCycle = 0;
     this.jumpScareTriggered = false;
@@ -249,12 +257,62 @@ class LastLighthouseCinematic {
     this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (!this.checkWebGLSupport()) {
+      this.syncOrientationState();
       if (this.webglFallback) this.webglFallback.style.display = 'flex';
       if (this.cinematicLoader) this.cinematicLoader.style.display = 'none';
       return;
     }
 
     this.init();
+  }
+
+  detectMobileDevice() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const hasTouch = (navigator.maxTouchPoints || 0) > 0;
+    const compactViewport = Math.min(window.innerWidth, window.innerHeight) <= 520;
+    return Boolean(coarse || hasTouch || compactViewport);
+  }
+
+  isPortraitBlockedNow() {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const mobileContext = this.detectMobileDevice() || window.innerWidth <= 760;
+    return isPortrait && mobileContext;
+  }
+
+  syncOrientationState() {
+    this.isMobileDevice = this.detectMobileDevice();
+    const shouldBlock = this.isPortraitBlockedNow();
+    const overlayActive = Boolean(this.rotateOverlay?.classList.contains('is-active'));
+    if (shouldBlock === this.isPortraitBlocked && overlayActive === shouldBlock) {
+      return;
+    }
+
+    this.isPortraitBlocked = shouldBlock;
+    if (this.rotateOverlay) {
+      this.rotateOverlay.classList.toggle('is-active', shouldBlock);
+      this.rotateOverlay.setAttribute('aria-hidden', shouldBlock ? 'false' : 'true');
+    }
+
+    if (shouldBlock) {
+      if (this.escapeState === 'awaiting_input' && this.escapePausedRemainingMs === null) {
+        this.escapePausedRemainingMs = Math.max(
+          0,
+          ESCAPE_DURATION_MS - (performance.now() - this.escapeStartClock)
+        );
+      }
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      window.HorrorAudio?.setOrientationPaused?.(true);
+    } else {
+      if (this.escapeState === 'awaiting_input' && this.escapePausedRemainingMs !== null) {
+        this.escapeStartClock = performance.now() - (ESCAPE_DURATION_MS - this.escapePausedRemainingMs);
+        this.escapePausedRemainingMs = null;
+      }
+      this.clock?.getDelta();
+      window.HorrorAudio?.setOrientationPaused?.(false);
+      this.onResize();
+    }
   }
 
   checkWebGLSupport() {
@@ -301,11 +359,11 @@ class LastLighthouseCinematic {
     }
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !this.isMobileDevice,
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.35 : 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -350,8 +408,20 @@ class LastLighthouseCinematic {
     this.setupPostProcessing();
     this.setLoadingProgress(100);
 
-    // 9. Events (Resize, Audio Toggle, Timed Space-Bar Escape Interaction, Game-Over Restart)
+    // 9. Events (Resize, Orientation, Audio Toggle, Timed Space/Tap Escape, Game-Over Restart)
     window.addEventListener('resize', () => this.onResize());
+    window.addEventListener('orientationchange', () => {
+      clearTimeout(this._orientationResizeTimer);
+      this._orientationResizeTimer = setTimeout(() => {
+        this.syncOrientationState();
+        this.onResize();
+      }, 90);
+    });
+    window.visualViewport?.addEventListener('resize', () => this.onResize());
+    const portraitMq = window.matchMedia && window.matchMedia('(orientation: portrait)');
+    if (portraitMq?.addEventListener) {
+      portraitMq.addEventListener('change', () => this.syncOrientationState());
+    }
     if (this.soundToggleBtn) {
       this.soundToggleBtn.addEventListener('click', () => {
         const soundOn = window.HorrorAudio?.toggleSound();
@@ -364,7 +434,7 @@ class LastLighthouseCinematic {
       if (e.code === 'Space' || e.key === ' ') {
         // Prevent webpage scrolling or accidental activation of focused controls
         e.preventDefault();
-        if (e.repeat) return;
+        if (e.repeat || this.isPortraitBlocked) return;
         if (this.escapeState === 'awaiting_input') {
           const elapsedMs = performance.now() - this.escapeStartClock;
           if (elapsedMs < ESCAPE_DURATION_MS) {
@@ -377,6 +447,7 @@ class LastLighthouseCinematic {
     if (this.escapeMobileTapBtn) {
       this.escapeMobileTapBtn.addEventListener('click', (e) => {
         e.preventDefault();
+        if (this.isPortraitBlocked) return;
         if (this.escapeState === 'awaiting_input') {
           const elapsedMs = performance.now() - this.escapeStartClock;
           if (elapsedMs < ESCAPE_DURATION_MS) {
@@ -420,6 +491,7 @@ class LastLighthouseCinematic {
 
     if (this.canvas) {
       const checkEscapeKeyHit = (clientX, clientY) => {
+        if (this.isPortraitBlocked) return false;
         if (!this.hasEnteredLighthouse || this.currentSceneIndex !== 11) return false;
         if (!this.cctvStation || !this.cctvStation.exitUnlocked || !this.cctvStation.escapeKeyMesh) return false;
         const rect = this.canvas.getBoundingClientRect();
@@ -447,6 +519,7 @@ class LastLighthouseCinematic {
     }
 
     this.hideLoader();
+    this.syncOrientationState();
 
     // Open eyelids over moonlit ocean behind the arrival choice gate without auto-starting horror story
     if (this.eyelidTop && this.eyelidBottom) {
@@ -461,7 +534,7 @@ class LastLighthouseCinematic {
   }
 
   startHorrorExperience() {
-    if (this.hasEnteredLighthouse) return;
+    if (this.hasEnteredLighthouse || this.isPortraitBlocked) return;
     this.hasEnteredLighthouse = true;
 
     if (this.openingGateOverlay) {
@@ -483,7 +556,7 @@ class LastLighthouseCinematic {
   }
 
   triggerPhysicalEscapeKey() {
-    if (this.escapeKeyNavigating) return;
+    if (this.isPortraitBlocked || this.escapeKeyNavigating) return;
     this.escapeKeyNavigating = true;
     this.cctvStation?.pressEscapeKey();
     window.HorrorAudio?.playPhysicalKeyClick();
@@ -496,6 +569,7 @@ class LastLighthouseCinematic {
   updateEscapeKeyHitbox() {
     if (!this.cctvEscapeKeyBtn) return;
     const canInteract = (
+      !this.isPortraitBlocked &&
       this.hasEnteredLighthouse &&
       this.currentSceneIndex === 11 &&
       this.cctvStation &&
@@ -516,12 +590,19 @@ class LastLighthouseCinematic {
       return;
     }
 
+    const minTouchW = this.isMobileDevice ? 56 : 48;
+    const minTouchH = this.isMobileDevice ? 48 : 44;
+    const hitW = Math.max(b.width, minTouchW);
+    const hitH = Math.max(b.height, minTouchH);
+    const hitLeft = Math.max(0, Math.min(window.innerWidth - hitW, b.left - (hitW - b.width) * 0.5));
+    const hitTop = Math.max(0, Math.min(window.innerHeight - hitH, b.top - (hitH - b.height) * 0.5));
+
     this.cctvEscapeKeyBtn.hidden = false;
     this.cctvEscapeKeyBtn.tabIndex = 0;
-    this.cctvEscapeKeyBtn.style.left = `${b.left.toFixed(1)}px`;
-    this.cctvEscapeKeyBtn.style.top = `${b.top.toFixed(1)}px`;
-    this.cctvEscapeKeyBtn.style.width = `${b.width.toFixed(1)}px`;
-    this.cctvEscapeKeyBtn.style.height = `${b.height.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.left = `${hitLeft.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.top = `${hitTop.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.width = `${hitW.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.height = `${hitH.toFixed(1)}px`;
   }
 
   /**
@@ -583,7 +664,8 @@ class LastLighthouseCinematic {
     this.moonLight = new THREE.DirectionalLight(0x88add0, 1.38);
     this.moonLight.position.copy(moonDir).multiplyScalar(280);
     this.moonLight.castShadow = true;
-    this.moonLight.shadow.mapSize.set(2048, 2048);
+    const shadowSize = this.isMobileDevice ? 1024 : 2048;
+    this.moonLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.moonLight.shadow.camera.near = 40;
     this.moonLight.shadow.camera.far = 520;
     const d = 95;
@@ -1709,8 +1791,8 @@ class LastLighthouseCinematic {
   }
 
   buildAtmosphere() {
-    // 1. Velocity-Stretched Slanted Rain Streaks (LineSegments — NO square dot sprites!)
-    const rainCount = 1500;
+    // 1. Velocity-Stretched Slanted Rain Streaks (adaptive density on mobile GPUs)
+    const rainCount = this.isMobileDevice ? 750 : 1500;
     const rainPos = new Float32Array(rainCount * 6);
     for (let i = 0; i < rainCount; i++) {
       const rx = (Math.random() - 0.5) * 180 + 28;
@@ -1957,6 +2039,10 @@ class LastLighthouseCinematic {
   }
 
   updateCinematicTimeline(dt) {
+    if (this.isPortraitBlocked) {
+      return;
+    }
+
     // Pause horror story completely behind the arrival screen until visitor chooses ENTER THE LIGHTHOUSE
     if (!this.hasEnteredLighthouse) {
       const tIdle = this.clock.elapsedTime;
@@ -2613,7 +2699,10 @@ class LastLighthouseCinematic {
       this.camera.position.y += Math.cos(this.elapsedTime * 1.7) * (breathSway * 0.8);
     }
 
-    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.5));
+    const aspectBoost = (this.isMobileDevice && this.camera.aspect > 1.85)
+      ? Math.min(6.5, (this.camera.aspect - 1.85) * 12)
+      : 0;
+    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov + aspectBoost, Math.min(1, dt * 3.5));
     this.camera.updateProjectionMatrix();
   }
 
@@ -2644,6 +2733,7 @@ class LastLighthouseCinematic {
     this.isLimping = false;
     this.escapeState = 'idle';
     this.escapeStartClock = 0;
+    this.escapePausedRemainingMs = null;
     this.caughtTimer = 0;
     this.gameOverShown = false;
     this.exitSignalTriggered = false;
@@ -2692,7 +2782,13 @@ class LastLighthouseCinematic {
   animate() {
     requestAnimationFrame(this.animate);
 
-    const dt = Math.min(0.05, this.clock.getDelta());
+    if (this.isPortraitBlocked) {
+      this.clock.getDelta();
+      this.updateEscapeKeyHitbox();
+      if (this._initialFrameRendered) return;
+    }
+
+    const dt = this.isPortraitBlocked ? 0 : Math.min(0.05, this.clock.getDelta());
     const t = this.clock.elapsedTime;
     this.shaderUniforms.uTime.value = t;
 
@@ -2809,6 +2905,7 @@ class LastLighthouseCinematic {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    this._initialFrameRendered = true;
 
     // Keep accessible hitbox projected over the physical 3D ESCAPE key in Scene 11
     this.updateEscapeKeyHitbox();
@@ -2816,12 +2913,16 @@ class LastLighthouseCinematic {
 
   onResize() {
     if (!this.camera || !this.renderer) return;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.syncOrientationState();
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.35 : 1.75));
     this.renderer.setSize(w, h);
     if (this.composer) this.composer.setSize(w, h);
+    if (this.bloomPass?.resolution) this.bloomPass.resolution.set(w, h);
+    this.updateEscapeKeyHitbox();
   }
 }
 

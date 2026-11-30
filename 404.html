@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <base href="/" />
   <title>The Last Lighthouse — 404</title>
   <meta name="description" content="Somewhere beyond the edge of the known world, there is a lighthouse." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/css/main.css?v=2.0.4" />
+  <link rel="stylesheet" href="/css/main.css?v=2.0.5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet" />
@@ -57,6 +57,37 @@
           <button type="button" class="gate-btn gate-btn--lighthouse" id="enterLighthouseBtn">ENTER THE LIGHTHOUSE</button>
           <a href="/books/" class="gate-btn gate-btn--bookstore" id="visitBookstoreBtn" aria-label="Visit Bookstore at Night Shelf">VISIT BOOKSTORE</a>
         </div>
+      </div>
+    </section>
+
+    <!-- Mobile Portrait Orientation Prompt (Auto-dismissed cleanly in landscape) -->
+    <section
+      class="rotate-orientation-overlay"
+      id="rotateOverlay"
+      aria-hidden="true"
+      role="status"
+      aria-live="polite"
+      aria-label="Orientation requirement"
+    >
+      <div class="rotate-mist" aria-hidden="true"></div>
+      <div class="rotate-card">
+        <div class="rotate-device-anim" aria-hidden="true">
+          <svg class="rotate-phone-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="48" cy="48" r="40" stroke="rgba(155, 200, 232, 0.16)" stroke-width="1" stroke-dasharray="4 5"/>
+            <path class="rotate-arc" d="M23 44C23 30.2 34.2 19 48 19C56.8 19 64.5 23.5 68.9 30.4" stroke="#9BC8E8" stroke-width="1.6" stroke-linecap="round"/>
+            <path class="rotate-arc" d="M69 22.5L70.2 31.2L61.4 30" stroke="#9BC8E8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="rotate-phone-glyph">
+              <rect x="35" y="24" width="26" height="48" rx="4.5" fill="rgba(6, 12, 22, 0.92)" stroke="#C8DCEB" stroke-width="1.9"/>
+              <line x1="44" y1="28.5" x2="52" y2="28.5" stroke="#82B4D6" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="48" cy="67" r="1.7" fill="#82B4D6"/>
+              <path d="M40 37H56M40 43H51" stroke="rgba(155, 200, 232, 0.45)" stroke-width="1.2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <span class="rotate-eyebrow">ERROR 404 &bull; SIGNAL ORIENTATION</span>
+        <h2 class="rotate-title">TURN YOUR PHONE SIDEWAYS</h2>
+        <p class="rotate-sub">THIS EXPERIENCE IS DESIGNED FOR LANDSCAPE.</p>
+        <p class="rotate-status">Experience paused until device rotates horizontally.</p>
       </div>
     </section>
 
