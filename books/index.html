@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIGHT SHELF — Curated Independent Online Bookstore</title>
+  <meta name="description" content="Night Shelf is a modern independent online bookstore curating archival print editions across literary fiction, mystery, classics, sci-fi, fantasy, and horror." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/books/css/books.css" />
+</head>
+<body>
+  <a class="skip-link" href="#catalog">Skip to book catalog</a>
+
+  <!-- Modern Obsidian Navigation Bar -->
+  <header class="ns-header" role="banner">
+    <div class="ns-container ns-header__inner">
+      <a href="/books/" class="ns-logo" aria-label="Night Shelf Bookstore Home">
+        <svg class="ns-logo__mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="#0B1324" stroke="#38BDF8" stroke-width="1.6"/>
+          <path d="M11 10.5C13.5 9.6 16.2 10.1 18 11.6C19.8 10.1 22.5 9.6 25 10.5V25.2C22.5 24.4 19.8 24.9 18 26.2C16.2 24.9 13.5 24.4 11 25.2V10.5Z" stroke="#38BDF8" stroke-width="1.6" stroke-linejoin="round"/>
+          <line x1="18" y1="11.6" x2="18" y2="26.2" stroke="#7DD3FC" stroke-width="1.4"/>
+        </svg>
+        <span class="ns-logo__text">
+          <strong class="ns-logo__name">NIGHT SHELF</strong>
+          <span class="ns-logo__tag">Independent Bookshop</span>
+        </span>
+      </a>
+
+      <nav class="ns-nav" aria-label="Primary bookstore navigation">
+        <a href="#featured" class="ns-nav__link">Featured</a>
+        <a href="#categories" class="ns-nav__link">Categories</a>
+        <a href="#catalog" class="ns-nav__link">All Books</a>
+        <a href="#about" class="ns-nav__link">About</a>
+      </nav>
+
+      <div class="ns-search-wrap" role="search">
+        <label class="sr-only" for="bookSearchInput">Search books by title or author</label>
+        <svg class="ns-search__icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <input
+          type="search"
+          id="bookSearchInput"
+          class="ns-search__input"
+          placeholder="Search title, author, or genre..."
+          autocomplete="off"
+        />
+        <button type="button" id="clearSearchBtn" class="ns-search__clear" aria-label="Clear search query" hidden>&times;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <!-- Hero Showcase Section -->
+    <section class="ns-hero" aria-labelledby="heroHeading">
+      <div class="ns-hero__glow" aria-hidden="true"></div>
+      <div class="ns-container ns-hero__grid">
+        <div class="ns-hero__copy">
+          <span class="ns-badge">AUTUMN ARCHIVAL EDITION · CURATED IN PRINT</span>
+          <h1 class="ns-hero__title" id="heroHeading">Stories Worth Getting Lost In.</h1>
+          <p class="ns-hero__subtitle">
+            An independent online bookshop devoted to unforgettable hardcovers, luminous worldbuilding, unsettling classics, and rare speculative fiction.
+          </p>
+          <div class="ns-hero__actions">
+            <a href="#catalog" class="ns-btn ns-btn--primary">Browse Full Catalog</a>
+            <a href="#featured" class="ns-btn ns-btn--ghost">Explore Featured</a>
+          </div>
+          <dl class="ns-hero__metrics" aria-label="Bookstore highlights">
+            <div>
+              <dt>Titles in Print</dt>
+              <dd>12 Curated Works</dd>
+            </div>
+            <div>
+              <dt>Genres</dt>
+              <dd>6 Signature Collections</dd>
+            </div>
+            <div>
+              <dt>Dispatch</dt>
+              <dd>Ships Same Day</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="ns-hero__showcase" aria-hidden="true">
+          <div class="ns-hero__stack">
+            <img src="/books/covers/solaris.svg" alt="" class="ns-hero__card ns-hero__card--left" />
+            <img src="/books/covers/piranesi.svg" alt="" class="ns-hero__card ns-hero__card--center" />
+            <img src="/books/covers/shadow-of-the-wind.svg" alt="" class="ns-hero__card ns-hero__card--right" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Curated Spotlight -->
+    <section class="ns-section ns-section--charcoal" id="featured" aria-labelledby="featuredHeading">
+      <div class="ns-container">
+        <div class="ns-section__header">
+          <div>
+            <span class="ns-eyebrow">EDITORS' SELECTION</span>
+            <h2 class="ns-section__title" id="featuredHeading">Featured Editions</h2>
+          </div>
+          <a href="#catalog" class="ns-section__more">View all 12 titles &rarr;</a>
+        </div>
+        <div class="ns-featured-grid" id="featuredGrid"></div>
+      </div>
+    </section>
+
+    <!-- Categories + Complete Catalog -->
+    <section class="ns-section" id="catalog" aria-labelledby="catalogHeading">
+      <div class="ns-container">
+        <div class="ns-catalog-toolbar" id="categories">
+          <div>
+            <span class="ns-eyebrow">BROWSE COLLECTION</span>
+            <h2 class="ns-section__title" id="catalogHeading">Complete Book Catalogue</h2>
+          </div>
+          <p class="ns-result-count" id="catalogCount" aria-live="polite">Showing 12 of 12 titles</p>
+        </div>
+
+        <div class="ns-categories" role="group" aria-label="Filter catalog by genre" id="categoryBar">
+          <button type="button" class="ns-cat-pill is-active" data-category="All" aria-pressed="true">All Books</button>
+          <button type="button" class="ns-cat-pill" data-category="Fiction" aria-pressed="false">Fiction</button>
+          <button type="button" class="ns-cat-pill" data-category="Mystery" aria-pressed="false">Mystery</button>
+          <button type="button" class="ns-cat-pill" data-category="Horror" aria-pressed="false">Horror</button>
+          <button type="button" class="ns-cat-pill" data-category="Fantasy" aria-pressed="false">Fantasy</button>
+          <button type="button" class="ns-cat-pill" data-category="Science Fiction" aria-pressed="false">Science Fiction</button>
+          <button type="button" class="ns-cat-pill" data-category="Classics" aria-pressed="false">Classics</button>
+        </div>
+
+        <div class="ns-book-grid" id="catalogGrid"></div>
+
+        <div class="ns-empty-state" id="emptyState" hidden>
+          <h3>No matching editions found</h3>
+          <p>Try a different title, author name, or reset the active genre filter.</p>
+          <button type="button" class="ns-btn ns-btn--primary" id="resetFiltersBtn">Reset Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Value Banner -->
+    <section class="ns-section ns-section--charcoal" id="about" aria-labelledby="aboutHeading">
+      <div class="ns-container ns-perks-grid">
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">01</span>
+          <h3 id="aboutHeading">Archival Smyth-Sewn Bindings</h3>
+          <p>Every hardcover in the Night Shelf catalog is printed on acid-free cream stock designed to open flat and endure decades of late-night reading.</p>
+        </div>
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">02</span>
+          <h3>Instant Curatorial Notes</h3>
+          <p>Open Quick View on any edition to inspect full literary notes, page count, publication year, and binding specifications before purchasing.</p>
+        </div>
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">03</span>
+          <h3>Worldwide Direct Dispatch</h3>
+          <p>Packed individually in reinforced moisture-barrier sleeves and dispatched within hours from our independent bookroom.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modern Footer -->
+  <footer class="ns-footer" role="contentinfo">
+    <div class="ns-container ns-footer__grid">
+      <div class="ns-footer__brand">
+        <div class="ns-logo__name">NIGHT SHELF</div>
+        <p class="ns-footer__desc">Independent online bookstore curating literature after dark. Clean typography, enduring bindings, thoughtfully indexed editions.</p>
+      </div>
+      <div>
+        <h3 class="ns-footer__heading">Browse Shelves</h3>
+        <ul class="ns-footer__links">
+          <li><a href="#featured">Featured Spotlights</a></li>
+          <li><a href="#catalog" data-footer-cat="Fiction">Literary Fiction</a></li>
+          <li><a href="#catalog" data-footer-cat="Mystery">Mystery &amp; Noir</a></li>
+          <li><a href="#catalog" data-footer-cat="Horror">Atmospheric Horror</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="ns-footer__heading">Collections</h3>
+        <ul class="ns-footer__links">
+          <li><a href="#catalog" data-footer-cat="Fantasy">Speculative Fantasy</a></li>
+          <li><a href="#catalog" data-footer-cat="Science Fiction">Science Fiction</a></li>
+          <li><a href="#catalog" data-footer-cat="Classics">Modern &amp; Gothic Classics</a></li>
+          <li><a href="#catalog" data-footer-cat="All">Complete 12-Title Index</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="ns-container ns-footer__bottom">
+      <span>&copy; 2026 Night Shelf Bookshop. All rights reserved.</span>
+      <span class="ns-footer__mono">CURATED ARCHIVAL PRINT · FAST DIRECT DISPATCH</span>
+    </div>
+  </footer>
+
+  <!-- Accessible Book Quick-View Modal -->
+  <div class="ns-modal-backdrop" id="bookModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalBookTitle">
+    <div class="ns-modal">
+      <button type="button" class="ns-modal__close" id="modalCloseBtn" aria-label="Close book details">&times;</button>
+      <div class="ns-modal__body">
+        <div class="ns-modal__cover-wrap">
+          <img id="modalCover" src="" alt="" class="ns-modal__cover" />
+        </div>
+        <div class="ns-modal__info">
+          <span class="ns-genre-pill" id="modalGenre"></span>
+          <h2 class="ns-modal__title" id="modalBookTitle"></h2>
+          <p class="ns-modal__author" id="modalAuthor"></p>
+          <p class="ns-modal__price" id="modalPrice"></p>
+          <p class="ns-modal__synopsis" id="modalSynopsis"></p>
+          <dl class="ns-modal__specs">
+            <div><dt>Format</dt><dd id="modalFormat">Hardcover Archival Edition</dd></div>
+            <div><dt>Pages</dt><dd id="modalPages"></dd></div>
+            <div><dt>Published</dt><dd id="modalYear"></dd></div>
+          </dl>
+          <div class="ns-modal__actions">
+            <button type="button" class="ns-btn ns-btn--primary ns-buy-btn" id="modalBuyBtn">Buy Now</button>
+            <button type="button" class="ns-btn ns-btn--ghost" id="modalCancelBtn">Continue Browsing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/books/js/books.js"></script>
+</body>
+</html>

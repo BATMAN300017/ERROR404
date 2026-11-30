@@ -139,6 +139,31 @@ function runTests() {
       assert(htmlContent.includes('id="voidEnding"'), `HTML contains cinematic void ending overlay #voidEnding`);
       assert(htmlContent.includes('type="module" src="/js/cinematic-3d.js"'), `HTML loads cinematic 3D engine as ES module`);
 
+      // ── TEST 14: Floor V CCTV Escape Room & Exit Route
+      assert(fs.existsSync(path.join(__dirname, 'js/cctv-room.js')), `CCTV monitoring station module exists in js/cctv-room.js`);
+      assert(htmlContent.includes('id="cctvExitOverlay"'), `HTML contains CCTV exit overlay #cctvExitOverlay`);
+      assert(htmlContent.includes('href="/books/"') && htmlContent.includes('RETURN TO THE OUTSIDE WORLD'), `HTML links Floor V CCTV exit cleanly to /books/`);
+      assert(page404Content.includes('id="cctvExitOverlay"') && page404Content.includes('href="/books/"'), `404.html includes identical CCTV exit route to /books/`);
+
+      // ── TEST 15: Separate NIGHT SHELF Online Bookstore at /books/ (HTTP 200)
+      const booksRes = await httpGet('/books/');
+      assert(booksRes.statusCode === 200, `Bookstore route '/books/' returns HTTP 200 (Got: ${booksRes.statusCode})`);
+      assert(booksRes.body.includes('NIGHT SHELF'), `Bookstore body contains 'NIGHT SHELF'`);
+
+      const booksCssRes = await httpGet('/books/css/books.css');
+      assert(booksCssRes.statusCode === 200, `Bookstore CSS returns HTTP 200 (Got: ${booksCssRes.statusCode})`);
+
+      const booksJsRes = await httpGet('/books/js/books.js');
+      assert(booksJsRes.statusCode === 200, `Bookstore JS returns HTTP 200 (Got: ${booksJsRes.statusCode})`);
+
+      const coverRes = await httpGet('/books/covers/piranesi.svg');
+      assert(coverRes.statusCode === 200 && coverRes.headers['content-type'].includes('image/svg+xml'), `Bookstore cover SVG returns HTTP 200 with image/svg+xml MIME`);
+
+      const books404Res = await httpGet('/books/nonexistent-book-page');
+      assert(books404Res.statusCode === 404, `Missing sub-route '/books/nonexistent-book-page' still returns genuine HTTP 404 (Got: ${books404Res.statusCode})`);
+
+      assert(!booksJsRes.body.includes('window.open') && booksJsRes.body.includes("window.location.assign('/')"), `Bookstore Buy Now actions use same-tab navigation back to '/'`);
+
       console.log(`\n======================================================`);
       console.log(`Test Results: ${passed} passed, ${failed} failed`);
       console.log(`======================================================\n`);

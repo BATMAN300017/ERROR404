@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" width="300" height="440">
+  <defs>
+    <linearGradient id="bg-then-there-were-none" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1522"/>
+      <stop offset="100%" stop-color="#04060b"/>
+    </linearGradient>
+    <linearGradient id="spine-then-there-were-none" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="440" rx="8" fill="url(#bg-then-there-were-none)"/>
+  <rect x="0" y="0" width="18" height="440" fill="url(#spine-then-there-were-none)"/>
+  <line x1="18" y1="0" x2="18" y2="440" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="1"/>
+  <rect x="28" y="20" width="252" height="400" rx="4" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1"/>
+  <text x="158" y="46" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="10" letter-spacing="3">MYSTERY</text>
+  <text x="158" y="78" text-anchor="middle" fill="#f8fafc" font-family="Georgia, serif" font-size="21" font-weight="bold" letter-spacing="2">AND THEN</text>
+  <text x="158" y="106" text-anchor="middle" fill="#f8fafc" font-family="Georgia, serif" font-size="21" font-weight="bold" letter-spacing="2">THERE WERE NONE</text>
+  
+      <path d="M72 282 L116 205 L162 246 L202 184 L228 282 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+      <line x1="70" y1="296" x2="230" y2="296" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1.5"/>
+      <g fill="#7dd3fc">
+        <circle cx="96" cy="160" r="4"/><circle cx="110" cy="160" r="4"/><circle cx="124" cy="160" r="4"/>
+        <circle cx="138" cy="160" r="4"/><circle cx="152" cy="160" r="4"/><circle cx="166" cy="160" r="4"/>
+        <circle cx="180" cy="160" r="4"/><circle cx="194" cy="160" r="4"/>
+      </g>
+      <circle cx="208" cy="160" r="4" fill="none" stroke="#475569" stroke-width="1.2"/>
+    
+  <line x1="70" y1="358" x2="246" y2="358" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="158" y="384" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="11" letter-spacing="2.4">AGATHA CHRISTIE</text>
+  <text x="158" y="406" text-anchor="middle" fill="#475569" font-family="monospace" font-size="8.5" letter-spacing="1.6">NIGHT SHELF PRESS</text>
+</svg>

@@ -2358,3 +2358,86 @@ html, body {
   0% { transform: translateY(4%) scale(1); opacity: 0.48; }
   100% { transform: translateY(3.4%) scale(1.02); opacity: 0.62; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   FLOOR V CCTV CONTROL ROOM OPTIONAL EXIT OVERLAY
+   ══════════════════════════════════════════════════════════════════ */
+.cctv-exit-overlay {
+  position: fixed;
+  top: clamp(42px, 7vh, 78px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 542;
+  width: min(760px, 92vw);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease, transform 0.6s var(--ease-cinematic);
+}
+
+.cctv-exit-overlay.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.cctv-exit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.35rem;
+  background: rgba(5, 11, 20, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow: 0 0 28px rgba(14, 165, 233, 0.24), inset 0 0 20px rgba(14, 165, 233, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.cctv-exit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.cctv-exit-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  color: #38bdf8;
+  text-transform: uppercase;
+}
+
+.cctv-exit-msg {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(0.76rem, 1.15vw, 0.9rem);
+  letter-spacing: 0.08em;
+  color: #e2f1ff;
+}
+
+.cctv-exit-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.65rem 1.2rem;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid #38bdf8;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+  transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.cctv-exit-btn:hover,
+.cctv-exit-btn:focus-visible {
+  background: rgba(56, 189, 248, 0.34);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}

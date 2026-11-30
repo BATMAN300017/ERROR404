@@ -48,6 +48,8 @@ import {
   CinematicHorrorShader
 } from '/js/shaders-horror.js';
 
+import { CCTVRoomStation } from '/js/cctv-room.js';
+
 // Master world constants
 const LH_X = 64.0;
 const LH_Y = 22.0;
@@ -160,6 +162,8 @@ class LastLighthouseCinematic {
     this.escapeMobileTapBtn = document.getElementById('escapeMobileTapBtn');
     this.gameOverOverlay = document.getElementById('gameOverOverlay');
     this.restartFilmBtn = document.getElementById('restartFilmBtn');
+    this.cctvExitOverlay = document.getElementById('cctvExitOverlay');
+    this.cctvExitLink = document.getElementById('cctvExitLink');
     this.cinematicLoader = document.getElementById('cinematicLoader');
     this.loaderFill = document.getElementById('loaderFill');
     this.webglFallback = document.getElementById('webglFallback');
@@ -218,6 +222,10 @@ class LastLighthouseCinematic {
     this.terminalCanvas = null;
     this.terminalCtx = null;
     this.terminalTexture = null;
+    this.cctvStation = null;
+    this.exitSignalTriggered = false;
+    this.raycaster = new THREE.Raycaster();
+    this.pointerNDC = new THREE.Vector2();
     this.reelMeshes = [];
     this.compassNeedle = null;
 
@@ -378,6 +386,32 @@ class LastLighthouseCinematic {
     if (this.restartFilmBtn) {
       this.restartFilmBtn.addEventListener('click', () => {
         this.restartExperience();
+      });
+    }
+
+    // Allow direct mouse click / hover directly on Floor V Hero CRT monitor once exit unlocks
+    if (this.canvas) {
+      const checkHeroMonitorHit = (clientX, clientY) => {
+        if (!this.cctvStation || !this.cctvStation.exitUnlocked || !this.cctvStation.heroScreenMesh) return false;
+        const rect = this.canvas.getBoundingClientRect();
+        this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+        return this.raycaster.intersectObject(this.cctvStation.heroScreenMesh, false).length > 0;
+      };
+
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (this.currentSceneIndex === 11 && checkHeroMonitorHit(e.clientX, e.clientY)) {
+          this.canvas.style.cursor = 'pointer';
+        } else if (this.canvas.style.cursor) {
+          this.canvas.style.cursor = '';
+        }
+      });
+
+      this.canvas.addEventListener('click', (e) => {
+        if (this.currentSceneIndex === 11 && checkHeroMonitorHit(e.clientX, e.clientY)) {
+          window.location.assign('/books/');
+        }
       });
     }
 
@@ -1454,31 +1488,8 @@ class LastLighthouseCinematic {
 
     this.lighthouseGroup.add(this.beaconGroup);
 
-    // ── SCENE 11 & 12: CRT DIAGNOSTIC TERMINAL IN LANTERN ROOM (y = 45.2)
-    const termPedestal = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 1.1), ironMat);
-    termPedestal.position.set(0, 45.78, -2.5);
-    const termShell = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.2, 1.2), ironMat);
-    termShell.position.set(0, 46.92, -2.55);
-    this.lighthouseGroup.add(termPedestal, termShell);
-
-    this.terminalCanvas = document.createElement('canvas');
-    this.terminalCanvas.width = 512;
-    this.terminalCanvas.height = 384;
-    this.terminalCtx = this.terminalCanvas.getContext('2d');
-    this.terminalTexture = new THREE.CanvasTexture(this.terminalCanvas);
-    this.drawTerminalText(['SYSTEM STANDBY...']);
-
-    const termScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.3, 0.96),
-      new THREE.MeshBasicMaterial({ map: this.terminalTexture, toneMapped: false })
-    );
-    termScreen.position.set(0, 46.94, -1.94);
-    this.lighthouseGroup.add(termScreen);
-
-    const crtGlow = new THREE.PointLight(0x5ae696, 2.2, 10, 1.5);
-    crtGlow.position.set(0, 47.0, -1.6);
-    this.flickerLights.push({ light: crtGlow, base: 2.2, speed: 15.0 });
-    this.lighthouseGroup.add(crtGlow);
+    // ── SCENE 11 & 12: ABANDONED CCTV SURVEILLANCE MONITORING STATION (FLOOR V LANTERN ROOM)
+    this.cctvStation = new CCTVRoomStation(this.lighthouseGroup, { woodMat, ironMat, brassMat });
 
     this.worldGroup.add(this.lighthouseGroup);
   }
@@ -1806,6 +1817,9 @@ class LastLighthouseCinematic {
   }
 
   drawTerminalText(lines) {
+    if (this.cctvStation) {
+      this.cctvStation.setCustomHeroLines(lines);
+    }
     if (!this.terminalCtx) return;
     const ctx = this.terminalCtx;
     ctx.fillStyle = '#030d09';
@@ -1868,8 +1882,8 @@ class LastLighthouseCinematic {
     this.elapsedTime += dt;
     const t = this.elapsedTime;
 
-    // 12-Scene Duration Table (Total 140s full automated loop)
-    const boundaries = [10, 19, 28, 38, 50, 61, 71, 83, 93, 106, 117, 140];
+    // 12-Scene Duration Table (Total 145s full automated loop, extended Floor V CCTV Escape Room window)
+    const boundaries = [10, 19, 28, 38, 50, 61, 71, 83, 93, 106, 122, 145];
     let sceneIdx = 1;
     let sceneStart = 0;
     let sceneEnd = boundaries[0];
@@ -2080,8 +2094,10 @@ class LastLighthouseCinematic {
         break;
       case 11:
         this.lastTerminalBeat = -1;
-        window.HorrorAudio?.setEnvironmentMix('interior');
-        this.setSubtitles('FLOOR V · THE LANTERN ROOM', 'A dying phosphor terminal hums beneath the brass lens.');
+        this.exitSignalTriggered = false;
+        this.cctvStation?.setHeroExitState(0);
+        window.HorrorAudio?.setEnvironmentMix('cctv');
+        this.setSubtitles('FLOOR V · LANTERN & CCTV CONTROL', 'Dead CRT monitors hum dimly beneath the rotating Fresnel lens.');
         break;
       case 12:
         window.HorrorAudio?.setEnvironmentMix('void');
@@ -2115,29 +2131,29 @@ class LastLighthouseCinematic {
       }
     }
 
-    // Scene 11: Progressive CRT Terminal Revelation
+    // Scene 11: Floor V Abandoned CCTV Room & Monitor 09 Exit Unlock Sequence
     if (idx === 11) {
-      const steps = [
-        {
-          p: 0.00,
-          lines: ['SYSTEM RECOVERING...', '', 'SIGNAL: UNSTABLE']
-        },
-        {
-          p: 0.30,
-          lines: ['SYSTEM RECOVERING...', 'LOCATION: UNKNOWN', 'SIGNAL: UNSTABLE', '', 'STATUS: 404']
-        },
-        {
-          p: 0.60,
-          lines: ['404', 'THIS PLACE DOES NOT EXIST.', '', 'PAGE STATUS: NEVER EXISTED', 'VISITOR STATUS: UNEXPECTED']
+      let beat = 0;
+      if (p >= 0.56) beat = 2;
+      else if (p >= 0.40) beat = 1;
+
+      if (beat !== this.lastTerminalBeat) {
+        this.lastTerminalBeat = beat;
+        this.cctvStation?.setHeroExitState(beat);
+        if (beat === 1 && !this.exitSignalTriggered) {
+          this.exitSignalTriggered = true;
+          window.HorrorAudio?.playExitSignalChime();
+          this.setSubtitles('MONITOR 09 · ROUTE OVERRIDE', '"AN EXIT HAS BEEN FOUND."');
+          if (this.cctvExitOverlay) {
+            this.cctvExitOverlay.classList.add('is-active');
+            this.cctvExitOverlay.setAttribute('aria-hidden', 'false');
+          }
+          if (this.cctvExitLink) {
+            this.cctvExitLink.tabIndex = 0;
+          }
+        } else if (beat === 2) {
+          this.setSubtitles('AN EXIT HAS BEEN FOUND.', '"YOU CAN LEAVE THIS PLACE." — Or stay to watch the end.');
         }
-      ];
-      let tBeat = 0;
-      for (let i = 0; i < steps.length; i++) {
-        if (p >= steps[i].p) tBeat = i;
-      }
-      if (tBeat !== this.lastTerminalBeat) {
-        this.lastTerminalBeat = tBeat;
-        this.drawTerminalText(steps[tBeat].lines);
       }
     }
   }
@@ -2437,21 +2453,20 @@ class LastLighthouseCinematic {
       }
 
       case 11: {
-        // Floor V Lantern Dome & CRT Terminal
-        const stand = smoothstep(0, 0.35, p);
+        // Floor V Lantern Dome & Abandoned CCTV Surveillance Control Room
+        const stand = smoothstep(0, 0.32, p);
+        const pushMonitor = smoothstep(0.28, 0.72, p);
         pos.set(
           LH_X,
-          LH_Y + THREE.MathUtils.lerp(45.5, 47.0, stand),
-          THREE.MathUtils.lerp(LH_Z + 1.5, LH_Z - 0.55, ease)
+          LH_Y + THREE.MathUtils.lerp(45.6, 47.12, stand),
+          THREE.MathUtils.lerp(LH_Z + 1.85, LH_Z - 0.55, pushMonitor)
         );
-        // Look up at giant Fresnel lens ring then down at CRT phosphor screen (-1.94)
-        const glanceLens = Math.sin(Math.min(1, p * 2.1) * Math.PI) * 3.8;
-        look.set(LH_X, LH_Y + 46.94 + glanceLens, LH_Z - 2.2);
-        targetFov = THREE.MathUtils.lerp(48, 38, smoothstep(0.35, 1.0, p));
-
-        if (p > 0.65) {
-          this.shaderUniforms.uGlitch.value = (p - 0.65) * 0.85;
-        }
+        // Glance up at spinning Fresnel lens dome, sweep across flickering CRT bank, then lock onto Monitor 09
+        const glanceLens = Math.sin(Math.min(1, p * 2.5) * Math.PI) * 3.4;
+        const crtPanX = Math.sin(smoothstep(0.18, 0.52, p) * Math.PI * 1.35) * 1.15;
+        look.set(LH_X + crtPanX, LH_Y + 47.18 + glanceLens, LH_Z - 3.25);
+        targetFov = THREE.MathUtils.lerp(56, 43, smoothstep(0.32, 0.68, p));
+        this.shaderUniforms.uGlitch.value = p < 0.40 ? 0.08 : 0;
         break;
       }
 
@@ -2463,7 +2478,7 @@ class LastLighthouseCinematic {
           THREE.MathUtils.lerp(LH_Z - 0.55, LH_Z + 14.0, ease)
         );
         look.set(LH_X, LH_Y + 46.9, LH_Z - 3.5);
-        targetFov = THREE.MathUtils.lerp(38, 56, ease);
+        targetFov = THREE.MathUtils.lerp(43, 56, ease);
 
         this.voidProgress = p;
         this.shaderUniforms.uVoidFactor.value = smoothstep(0.05, 0.55, p);
@@ -2471,6 +2486,11 @@ class LastLighthouseCinematic {
 
         if (this.scene.fog) {
           this.scene.fog.density = THREE.MathUtils.lerp(0.0085, 0.0004, smoothstep(0, 0.4, p));
+        }
+        if (p > 0.45 && this.cctvExitOverlay) {
+          this.cctvExitOverlay.classList.remove('is-active');
+          this.cctvExitOverlay.setAttribute('aria-hidden', 'true');
+          if (this.cctvExitLink) this.cctvExitLink.tabIndex = -1;
         }
         if (p > 0.2 && this.glitchOverlay) this.glitchOverlay.classList.add('is-active');
         if (p > 0.52 && this.voidEnding) this.voidEnding.classList.add('is-active');
@@ -2525,6 +2545,7 @@ class LastLighthouseCinematic {
     this.escapeStartClock = 0;
     this.caughtTimer = 0;
     this.gameOverShown = false;
+    this.exitSignalTriggered = false;
     this.lastRadioBeat = -1;
     this.lastTerminalBeat = -1;
     this.shaderUniforms.uVoidFactor.value = 0;
@@ -2552,6 +2573,13 @@ class LastLighthouseCinematic {
       this.gameOverOverlay.classList.remove('is-active');
       this.gameOverOverlay.setAttribute('aria-hidden', 'true');
     }
+    if (this.cctvExitOverlay) {
+      this.cctvExitOverlay.classList.remove('is-active');
+      this.cctvExitOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if (this.cctvExitLink) this.cctvExitLink.tabIndex = -1;
+    if (this.canvas) this.canvas.style.cursor = '';
+    if (this.cctvStation) this.cctvStation.reset();
     if (this.glitchOverlay) this.glitchOverlay.classList.remove('is-active');
     if (this.voidEnding) this.voidEnding.classList.remove('is-active');
     if (this.blackoutOverlay) this.blackoutOverlay.style.opacity = '0';
@@ -2645,6 +2673,9 @@ class LastLighthouseCinematic {
     if (this.currentSceneIndex === 10) {
       this.drawOscilloscopeWave(t);
       this.reelMeshes.forEach(r => { r.rotation.y += dt * 1.4; });
+    }
+    if (this.cctvStation) {
+      this.cctvStation.update(t, this.currentSceneIndex >= 10);
     }
 
     // 9. Flickering Lantern Lights

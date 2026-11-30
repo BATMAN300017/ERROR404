@@ -26,6 +26,7 @@ class HorrorAudioEngine {
     this.droneGain = null;
     this.breathingGain = null;
     this.radioGain = null;
+    this.cctvHumGain = null;
 
     this.breathingTimer = null;
     this.currentCadence = 'normal'; // 'normal' | 'injured_run' | 'calm'
@@ -48,6 +49,7 @@ class HorrorAudioEngine {
       this.setupDrone();
       this.setupBreathing();
       this.setupRadioBed();
+      this.setupCctvHum();
 
       this.initialized = true;
     } catch (e) {
@@ -232,6 +234,33 @@ class HorrorAudioEngine {
     src.start();
   }
 
+  setupCctvHum() {
+    if (!this.ctx) return;
+    // 60Hz CRT electrical mains transformer buzz + subtle fluorescent ballast hum
+    const hum60 = this.ctx.createOscillator();
+    hum60.type = 'sawtooth';
+    hum60.frequency.setValueAtTime(60, this.ctx.currentTime);
+
+    const hum120 = this.ctx.createOscillator();
+    hum120.type = 'triangle';
+    hum120.frequency.setValueAtTime(120, this.ctx.currentTime);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240, this.ctx.currentTime);
+
+    this.cctvHumGain = this.ctx.createGain();
+    this.cctvHumGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
+
+    hum60.connect(lp);
+    hum120.connect(lp);
+    lp.connect(this.cctvHumGain);
+    this.cctvHumGain.connect(this.masterGain);
+
+    hum60.start();
+    hum120.start();
+  }
+
   // ── SCENE & ACTION CUES ──────────────────────────────────
 
   setEnvironmentMix(mode) {
@@ -242,19 +271,28 @@ class HorrorAudioEngine {
       this.windGain?.gain.setTargetAtTime(0.08, now, 0.8);
       this.oceanGain?.gain.setTargetAtTime(0.10, now, 0.8);
       this.radioGain?.gain.setTargetAtTime(0.0, now, 0.4);
+      this.cctvHumGain?.gain.setTargetAtTime(0.0, now, 0.4);
+    } else if (mode === 'cctv') {
+      this.windGain?.gain.setTargetAtTime(0.05, now, 0.6);
+      this.oceanGain?.gain.setTargetAtTime(0.06, now, 0.6);
+      this.radioGain?.gain.setTargetAtTime(0.055, now, 0.4);
+      this.cctvHumGain?.gain.setTargetAtTime(0.095, now, 0.6);
     } else if (mode === 'signal') {
       this.windGain?.gain.setTargetAtTime(0.05, now, 0.5);
       this.oceanGain?.gain.setTargetAtTime(0.06, now, 0.5);
       this.radioGain?.gain.setTargetAtTime(0.11, now, 0.4);
+      this.cctvHumGain?.gain.setTargetAtTime(0.0, now, 0.4);
     } else if (mode === 'void') {
       this.windGain?.gain.setTargetAtTime(0.0, now, 1.2);
       this.oceanGain?.gain.setTargetAtTime(0.0, now, 1.2);
       this.radioGain?.gain.setTargetAtTime(0.0, now, 0.6);
+      this.cctvHumGain?.gain.setTargetAtTime(0.0, now, 0.6);
       this.droneGain?.gain.setTargetAtTime(0.06, now, 1.5);
     } else {
       this.windGain?.gain.setTargetAtTime(0.28, now, 0.8);
       this.oceanGain?.gain.setTargetAtTime(0.32, now, 0.8);
       this.radioGain?.gain.setTargetAtTime(0.0, now, 0.4);
+      this.cctvHumGain?.gain.setTargetAtTime(0.0, now, 0.4);
       this.droneGain?.gain.setTargetAtTime(0.18, now, 0.8);
     }
   }
@@ -530,6 +568,27 @@ class HorrorAudioEngine {
     gain.connect(this.masterGain);
     sub.start(now);
     sub.stop(now + 4.2);
+  }
+
+  playExitSignalChime() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    // Relay snap + eerie two-tone phosphor exit tone when MONITOR 09 locks route
+    const freqs = [528, 792];
+    freqs.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.9);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.95);
+    });
   }
 
   setCadence(cadence) {
