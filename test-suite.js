@@ -182,6 +182,13 @@ function runTests() {
       assert(booksCssRes.body.includes('overflow-x: clip') && booksCssRes.body.includes('@media (max-width: 600px)') && booksCssRes.body.includes('@media (max-width: 359px)'), `Bookstore CSS implements overflow lock, 2-column phone grid, and <360px 1-column fallback`);
       assert(booksJsRes.body.includes('setMobileNavOpen') && booksJsRes.body.includes('resetDispatchOverlay'), `Bookstore JS wires mobile drawer toggle and repeatable loop pageshow reset`);
 
+      // ── TEST 17: Dedicated Direct-Access Lighthouse Route '/lighthouse/' (HTTP 200)
+      const lighthouseRes = await httpGet('/lighthouse/');
+      assert(lighthouseRes.statusCode === 200, `Direct route '/lighthouse/' returns HTTP 200 (Got: ${lighthouseRes.statusCode})`);
+      assert(lighthouseRes.body === page404Content, `lighthouse/index.html is byte-identical to 404.html`);
+      assert(lighthouseRes.body.includes('<base href="/" />') && lighthouseRes.body.includes('id="webglCanvas"') && lighthouseRes.body.includes('id="cctvEscapeKeyBtn"'), `'/lighthouse/' serves complete 3D Lighthouse with root-relative assets`);
+      assert(!lighthouseRes.body.includes('id="openingGateOverlay"'), `'/lighthouse/' launches directly without two-option choice gate`);
+
       console.log(`\n======================================================`);
       console.log(`Test Results: ${passed} passed, ${failed} failed`);
       console.log(`======================================================\n`);
