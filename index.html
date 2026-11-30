@@ -3,622 +3,258 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <base href="/" />
-  <title>The Last Lighthouse — 404</title>
-  <meta name="description" content="Somewhere beyond the edge of the known world, there is a lighthouse." />
+  <title>NIGHT SHELF — Curated Independent Online Bookstore</title>
+  <meta name="description" content="Night Shelf is a modern independent online bookstore curating archival print editions across literary fiction, mystery, classics, sci-fi, fantasy, and horror." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/css/main.css?v=2.0.5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/books/css/books.css" />
 </head>
 <body>
+  <a class="skip-link" href="#catalog">Skip to book catalog</a>
 
-  <!-- ═══════════════════════════════════════════════════
-       STYLIZED 3D HORROR CINEMATIC FILM (AUTOMATIC SPECTATOR)
-  ═══════════════════════════════════════════════════ -->
-  <main class="cinematic-film" id="cinematicFilm" role="region" aria-label="3D Cinematic Horror Film">
-    <canvas id="webglCanvas" aria-label="Stylized 3D cinematic horror view of the lighthouse"></canvas>
-    
-    <!-- Anamorphic 2.39:1 Letterbox Bars -->
-    <div class="cinematic-letterbox cinematic-letterbox--top" aria-hidden="true"></div>
-    <div class="cinematic-letterbox cinematic-letterbox--bottom" aria-hidden="true"></div>
-    
-    <!-- First-Person Eyelid Shutters (Scene 01 Wake-up) -->
-    <div class="eyelid-shutter eyelid-top" id="eyelidTop" aria-hidden="true"></div>
-    <div class="eyelid-shutter eyelid-bottom" id="eyelidBottom" aria-hidden="true"></div>
-
-    <!-- Chromatic Aberration & CRT Glitch Overlay (Scene 12) -->
-    <div class="glitch-overlay" id="glitchOverlay" aria-hidden="true"></div>
-
-    <!-- Blackout Overlay (Scene 12 Dissolution) -->
-    <div class="blackout-overlay" id="blackoutOverlay" aria-hidden="true"></div>
-
-    <!-- Atmospheric Vignette & Film Grain -->
-    <div class="cinematic-vignette" aria-hidden="true"></div>
-    <div class="cinematic-grain" aria-hidden="true"></div>
-
-    <!-- Live Cinematic Subtitles Overlay -->
-    <div class="cinematic-subtitles" id="cinematicSubtitles" aria-live="polite">
-      <span class="subtitle-eyebrow">SOMEWHERE BEYOND THE MAP</span>
-      <p class="subtitle-text">There is a place that was never supposed to exist.</p>
-    </div>
-
-    <!-- Opening Landing Screen Gate: Enter Horror Experience or Visit Bookstore -->
-    <section class="opening-gate-overlay is-active" id="openingGateOverlay" aria-label="The Last Lighthouse Arrival">
-      <div class="opening-gate-mist" aria-hidden="true"></div>
-      <div class="opening-gate-card">
-        <span class="opening-gate-eyebrow">ERROR 404 &bull; BEYOND THE MAP</span>
-        <h1 class="opening-gate-title">THE LAST LIGHTHOUSE</h1>
-        <p class="opening-gate-lead">THE SEA DOESN'T BRING PEOPLE HERE BY ACCIDENT.</p>
-        <p class="opening-gate-sub">Were you supposed to find this place &mdash; or are you looking for quieter shelves?</p>
-        <div class="opening-gate-actions">
-          <button type="button" class="gate-btn gate-btn--lighthouse" id="enterLighthouseBtn">ENTER THE LIGHTHOUSE</button>
-          <a href="/books/" class="gate-btn gate-btn--bookstore" id="visitBookstoreBtn" aria-label="Visit Bookstore at Night Shelf">VISIT BOOKSTORE</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Mobile Portrait Orientation Prompt (Auto-dismissed cleanly in landscape) -->
-    <section
-      class="rotate-orientation-overlay"
-      id="rotateOverlay"
-      aria-hidden="true"
-      role="status"
-      aria-live="polite"
-      aria-label="Orientation requirement"
-    >
-      <div class="rotate-mist" aria-hidden="true"></div>
-      <div class="rotate-card">
-        <div class="rotate-device-anim" aria-hidden="true">
-          <svg class="rotate-phone-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="48" cy="48" r="40" stroke="rgba(155, 200, 232, 0.16)" stroke-width="1" stroke-dasharray="4 5"/>
-            <path class="rotate-arc" d="M23 44C23 30.2 34.2 19 48 19C56.8 19 64.5 23.5 68.9 30.4" stroke="#9BC8E8" stroke-width="1.6" stroke-linecap="round"/>
-            <path class="rotate-arc" d="M69 22.5L70.2 31.2L61.4 30" stroke="#9BC8E8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <g class="rotate-phone-glyph">
-              <rect x="35" y="24" width="26" height="48" rx="4.5" fill="rgba(6, 12, 22, 0.92)" stroke="#C8DCEB" stroke-width="1.9"/>
-              <line x1="44" y1="28.5" x2="52" y2="28.5" stroke="#82B4D6" stroke-width="1.4" stroke-linecap="round"/>
-              <circle cx="48" cy="67" r="1.7" fill="#82B4D6"/>
-              <path d="M40 37H56M40 43H51" stroke="rgba(155, 200, 232, 0.45)" stroke-width="1.2" stroke-linecap="round"/>
-            </g>
-          </svg>
-        </div>
-        <span class="rotate-eyebrow">ERROR 404 &bull; SIGNAL ORIENTATION</span>
-        <h2 class="rotate-title">TURN YOUR PHONE SIDEWAYS</h2>
-        <p class="rotate-sub">THIS EXPERIENCE IS DESIGNED FOR LANDSCAPE.</p>
-        <p class="rotate-status">Experience paused until device rotates horizontally.</p>
-      </div>
-    </section>
-
-    <!-- Timed Survival Escape Prompt (Triggered right after 180° turn) -->
-    <div class="escape-prompt-overlay" id="escapePromptOverlay" aria-hidden="true" role="status" aria-live="assertive">
-      <div class="escape-prompt-inner">
-        <p class="escape-main-cmd">PRESS <span class="escape-key">[ SPACE ]</span> TO RUN</p>
-        <p class="escape-sub-cmd">RUN. DON'T LOOK BACK.</p>
-        <div class="escape-timer-track" aria-hidden="true"><div class="escape-timer-fill" id="escapeTimerFill"></div></div>
-        <button type="button" class="escape-mobile-btn" id="escapeMobileTapBtn">[ TAP TO RUN ]</button>
-      </div>
-    </div>
-
-    <!-- Custom Horror 404 Game-Over Screen (Triggered if caught by creature) -->
-    <div class="horror-gameover-overlay" id="gameOverOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="404 Game Over">
-      <div class="gameover-fog" aria-hidden="true"></div>
-      <div class="gameover-noise" aria-hidden="true"></div>
-      <div class="gameover-creature-bg" aria-hidden="true">
-        <svg viewBox="0 0 220 420" class="gameover-silhouette" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M110 38C96 38 89 56 91 74C93 88 99 98 103 105C82 114 70 132 68 158C64 210 56 270 50 326C56 328 63 324 65 294C70 250 75 196 81 162C84 218 82 308 80 415H140C138 308 136 218 139 162C145 196 150 250 155 294C157 324 164 328 170 326C164 270 156 210 152 158C150 132 138 114 117 105C121 98 127 88 129 74C131 56 124 38 110 38Z" fill="#060203"/>
-          <circle cx="101" cy="64" r="3.2" fill="#e61919"/>
-          <circle cx="119" cy="64" r="3.2" fill="#e61919"/>
+  <!-- Modern Obsidian Navigation Bar -->
+  <header class="ns-header" role="banner">
+    <div class="ns-container ns-header__inner">
+      <a href="/" class="ns-logo" aria-label="Night Shelf Bookstore Home">
+        <svg class="ns-logo__mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="#0B1324" stroke="#38BDF8" stroke-width="1.6"/>
+          <path d="M11 10.5C13.5 9.6 16.2 10.1 18 11.6C19.8 10.1 22.5 9.6 25 10.5V25.2C22.5 24.4 19.8 24.9 18 26.2C16.2 24.9 13.5 24.4 11 25.2V10.5Z" stroke="#38BDF8" stroke-width="1.6" stroke-linejoin="round"/>
+          <line x1="18" y1="11.6" x2="18" y2="26.2" stroke="#7DD3FC" stroke-width="1.4"/>
         </svg>
-      </div>
-      <div class="gameover-content">
-        <h1 class="gameover-title">404 — YOU DIDN'T MAKE IT.</h1>
-        <p class="gameover-sub">THE LIGHTHOUSE WAS RIGHT THERE.</p>
-        <div class="gameover-actions">
-          <button type="button" class="gameover-restart-btn" id="restartFilmBtn">[ TRY AGAIN ]</button>
-          <a href="/" class="gameover-home-link">Return to safe waters</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Interactive Screen-Projected Hitbox over the Physical 3D ESCAPE Key on the CCTV Desk -->
-    <button type="button" class="cctv-escape-key-hitbox" id="cctvEscapeKeyBtn" aria-label="Escape to the outside world" title="ESCAPE" tabindex="-1" hidden></button>
-
-    <!-- Final Void Revelation Overlay (Act 8) -->
-    <div class="cinematic-void-ending" id="voidEnding" aria-hidden="true">
-      <div class="void-content">
-        <span class="void-eyebrow">ERROR 404</span>
-        <h1 class="void-title">"YOU WERE NEVER MEANT TO EXIST HERE."</h1>
-        <p class="void-status">THE LIGHT IS STILL ON.</p>
-        <p class="void-sub">PAGE STATUS: NEVER EXISTED &bull; REALITY STATUS: NOT FOUND</p>
-        <div class="void-actions">
-          <a href="/" class="void-return-btn" id="cinematicReturnBtn">[ RETURN TO THE REAL WORLD ]</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Cinematic Loading Screen -->
-    <div class="cinematic-loader" id="cinematicLoader" aria-live="polite">
-      <div class="loader-content">
-        <span class="loader-eyebrow">THE LAST LIGHTHOUSE</span>
-        <h2 class="loader-title">INITIALIZING REALITY...</h2>
-        <div class="loader-progress-bar"><div class="loader-progress-fill" id="loaderFill"></div></div>
-        <p class="loader-quote">"The sea remembers what the land forgot."</p>
-      </div>
-    </div>
-
-    <!-- WebGL Fallback Notification -->
-    <div class="webgl-fallback" id="webglFallback" aria-hidden="true" style="display:none;">
-      <div class="fallback-content">
-        <h2>WebGL Required</h2>
-        <p>This cinematic 3D experience requires WebGL hardware acceleration.</p>
-        <a href="/" class="void-return-btn">[ Return to Safe Waters ]</a>
-      </div>
-    </div>
-  </main>
-
-  <!-- Atmospheric Audio Toggle -->
-  <button type="button" class="sound-toggle-btn" id="soundToggleBtn" aria-pressed="false" aria-label="Toggle atmospheric sound">
-    <span class="sound-icon" aria-hidden="true">🔇</span>
-    <span class="sound-label">SOUND OFF</span>
-  </button>
-
-  <!-- ═══════════════════════════════════════════════════
-       HUD (always visible)
-  ═══════════════════════════════════════════════════ -->
-  <header class="hud" id="hud" aria-label="Site navigation">
-    <div class="hud__brand">
-      <a href="/" class="hud__brand-link" aria-label="Return to website homepage" title="Return to homepage">
-        <span class="hud__title">THE LAST LIGHTHOUSE</span>
-        <span class="hud__subtitle">SOMEWHERE BEYOND THE MAP</span>
+        <span class="ns-logo__text">
+          <strong class="ns-logo__name">NIGHT SHELF</strong>
+          <span class="ns-logo__tag">Independent Bookshop</span>
+        </span>
       </a>
-    </div>
 
-    <!-- Small elegant floor progress indicator & spatial navigation -->
-    <nav class="hud__floor-nav" id="hudFloorNav" aria-label="Lighthouse Floors" style="display: none;">
-      <div class="hud__floor-info">
-        <span class="hud__floor-name" id="hudFloorName">FLOOR I · THE ENTRANCE</span>
-      </div>
-      <div class="hud__floor-pills" id="hudFloorPills">
-        <button type="button" class="floor-pill is-active" data-floor="1" aria-label="Floor 1: The Entrance">I</button>
-        <button type="button" class="floor-pill" data-floor="2" aria-label="Floor 2: The Staircase" disabled>II</button>
-        <button type="button" class="floor-pill" data-floor="3" aria-label="Floor 3: The Windows" disabled>III</button>
-        <button type="button" class="floor-pill" data-floor="4" aria-label="Floor 4: The Signal Room" disabled>IV</button>
-        <button type="button" class="floor-pill" data-floor="5" aria-label="Floor 5: The Lantern Room" disabled>V</button>
-      </div>
-      <div class="hud__nav-actions">
-        <button type="button" class="hud__btn hud__btn--prev" id="hudPrevBtn" aria-label="Previous floor">← DESCEND</button>
-        <button type="button" class="hud__btn hud__btn--next" id="hudNextBtn" aria-label="Next floor">ASCEND →</button>
-        <button type="button" class="hud__btn hud__btn--exit" id="hudExitBtn" aria-label="Exit to shore">SHORE</button>
-        <a href="/" class="hud__btn hud__btn--home" id="hudFloorHomeLink" aria-label="Return to website homepage">HOME</a>
-      </div>
-    </nav>
+      <nav class="ns-nav" aria-label="Primary bookstore navigation">
+        <a href="#featured" class="ns-nav__link">Featured</a>
+        <a href="#categories" class="ns-nav__link">Categories</a>
+        <a href="#catalog" class="ns-nav__link">All Books</a>
+        <a href="#about" class="ns-nav__link">About</a>
+      </nav>
 
-    <div class="hud__controls">
-      <a href="/" class="hud__home-btn" id="hudHomeBtn" aria-label="Return to website homepage" title="Return to homepage">
-        <span class="hud__home-text">[ HOME ]</span>
-      </a>
-      <button type="button" class="hud__sound" id="soundToggle" aria-label="Toggle ambient sound (Sound is OFF by default)" aria-pressed="false">
-        <svg class="sound-icon sound-off" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-          <line x1="22" y1="9" x2="16" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          <line x1="16" y1="9" x2="22" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <svg class="sound-icon sound-on" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M15.54 8.46C16.48 9.4 17 10.67 17 12C17 13.33 16.48 14.6 15.54 15.54" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          <path d="M19.07 4.93C20.95 6.81 22 9.34 22 12C22 14.66 20.95 17.19 19.07 19.07" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <button
+        type="button"
+        id="mobileMenuBtn"
+        class="ns-menu-toggle"
+        aria-expanded="false"
+        aria-controls="nsMobileNav"
+        aria-label="Toggle bookstore navigation menu"
+      >
+        <svg class="ns-menu-toggle__icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line class="ns-menu-line ns-menu-line--1" x1="4" y1="6.5" x2="20" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <line class="ns-menu-line ns-menu-line--2" x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <line class="ns-menu-line ns-menu-line--3" x1="4" y1="17.5" x2="20" y2="17.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
         </svg>
       </button>
+
+      <div class="ns-search-wrap" role="search">
+        <label class="sr-only" for="bookSearchInput">Search books by title or author</label>
+        <svg class="ns-search__icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <input
+          type="search"
+          id="bookSearchInput"
+          class="ns-search__input"
+          placeholder="Search title, author, or genre..."
+          autocomplete="off"
+        />
+        <button type="button" id="clearSearchBtn" class="ns-search__clear" aria-label="Clear search query" hidden>&times;</button>
+      </div>
     </div>
+
+    <nav id="nsMobileNav" class="ns-mobile-nav" aria-label="Mobile bookstore navigation" hidden>
+      <div class="ns-container ns-mobile-nav__inner">
+        <a href="#featured" class="ns-mobile-nav__link">Featured</a>
+        <a href="#categories" class="ns-mobile-nav__link">Categories</a>
+        <a href="#catalog" class="ns-mobile-nav__link">All Books</a>
+        <a href="#about" class="ns-mobile-nav__link">About</a>
+      </div>
+    </nav>
   </header>
 
-  <!-- ═══════════════════════════════════════════════════
-       SCENE WRAPPER
-  ═══════════════════════════════════════════════════ -->
-  <main class="stage" id="stage" aria-live="polite">
-
-    <!-- ─────────────────────────────────────────────
-         SCENE 1 — OPENING
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--opening is-active" id="scene-opening" data-scene="opening">
-      <canvas class="env-canvas" id="openingCanvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette" aria-hidden="true"></div>
-
-      <div class="opening__content">
-        <p class="opening__line line--first" id="line1" aria-atomic="true">
-          THE SEA DOESN'T BRING PEOPLE HERE BY ACCIDENT.
-        </p>
-        <p class="opening__line line--question" id="line2" aria-atomic="true">
-          Were you supposed to find this place?
-        </p>
-
-        <nav class="choices" id="choicesNav" aria-label="Choose your arrival">
-          <button type="button" class="choice" data-choice="1" data-text="I was looking for something I lost.">
-            <span class="choice__num">I.</span>
-            <span class="choice__text">I was looking for something I lost.</span>
-          </button>
-          <button type="button" class="choice" data-choice="2" data-text="I followed a light that shouldn't exist.">
-            <span class="choice__num">II.</span>
-            <span class="choice__text">I followed a light that shouldn't exist.</span>
-          </button>
-          <button type="button" class="choice" data-choice="3" data-text="I was searching for a place I remember.">
-            <span class="choice__num">III.</span>
-            <span class="choice__text">I was searching for a place I remember.</span>
-          </button>
-          <button type="button" class="choice" data-choice="4" data-text="I don't know how I got here.">
-            <span class="choice__num">IV.</span>
-            <span class="choice__text">I don't know how I got here.</span>
-          </button>
-        </nav>
-
-        <div class="opening__escape" id="openingEscape">
-          <a href="/" class="opening__escape-link" aria-label="Return to website homepage">
-            ← Return to safe waters (Homepage)
-          </a>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         SCENE 2 — ARRIVAL AT THE LIGHTHOUSE
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--exterior" id="scene-exterior" data-scene="exterior">
-      <canvas class="env-canvas" id="exteriorCanvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="letterbox letterbox--top" aria-hidden="true"></div>
-      <div class="letterbox letterbox--bottom" aria-hidden="true"></div>
-
-      <div class="ext-dialogue" id="extDialogue" aria-live="polite">
-        <p class="ext-dialogue__line" id="extLine1"></p>
-      </div>
-
-      <div class="rock-inscription" id="rockInscription" aria-label="A weathered rock with a carved inscription" tabindex="0" role="button">
-        <div class="rock-inscription__hint" aria-hidden="true">
-          <span class="rock-hint-icon">◈</span>
-          <span class="rock-hint-text">something is carved here</span>
-        </div>
-        <div class="rock-inscription__text" id="rockText" aria-hidden="true">
-          <span class="rock-inscription__line">Not everyone who arrives here is lost.</span>
-          <span class="rock-inscription__line">Some were looking for something that was never there.</span>
-        </div>
-      </div>
-
-      <div class="exterior__footer" id="exteriorFooter">
-        <button class="enter-btn" id="enterBtn" aria-label="Enter the lighthouse">
-          <span class="enter-btn__bracket">[ </span>
-          <span class="enter-btn__text">ENTER THE LIGHTHOUSE</span>
-          <span class="enter-btn__bracket"> ]</span>
-        </button>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         FLOOR 1 — THE ENTRANCE
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--floor1" id="scene-floor1" data-scene="floor1">
-      <canvas class="env-canvas" id="floor1Canvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="floor-overlay">
-        <header class="floor-header">
-          <span class="floor-eyebrow">FLOOR I</span>
-          <h2 class="floor-title">THE ENTRANCE</h2>
-          <p class="floor-desc">The heavy door swings shut. The sea air is trapped in cold, damp stone.</p>
-        </header>
-
-        <!-- Interactive Hotspots for Discoverable Objects -->
-        <div class="interactive-grid interactive-grid--table">
-          <button class="hotspot" data-target="compass" aria-label="Inspect the old compass">
-            <span class="hotspot__marker">◈</span>
-            <span class="hotspot__label">Old Compass</span>
-          </button>
-
-          <button class="hotspot" data-target="clock" aria-label="Inspect the broken clock stopped at 4:04">
-            <span class="hotspot__marker">◈</span>
-            <span class="hotspot__label">Broken Clock (4:04)</span>
-          </button>
-
-          <button class="hotspot" data-target="frame" aria-label="Inspect the empty photograph frame">
-            <span class="hotspot__marker">◈</span>
-            <span class="hotspot__label">Empty Photograph Frame</span>
-          </button>
-
-          <button class="hotspot" data-target="bottle" aria-label="Inspect the glass bottle with note">
-            <span class="hotspot__marker">◈</span>
-            <span class="hotspot__label">Bottled Note</span>
-          </button>
-        </div>
-
-        <!-- Dynamic stone carving echoing choice -->
-        <blockquote class="wall-carving" id="floor1Carving">
-          "If you are reading this, you already know there is no way back. Only up."
-        </blockquote>
-
-        <div class="floor-actions">
-          <button class="action-btn" id="ascendFloor2Btn">Ascend the Spiral Stairs →</button>
-          <button class="action-btn action-btn--subtle" id="exitShoreBtn">← Return to Shore</button>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         FLOOR 2 — THE STAIRCASE
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--floor2" id="scene-floor2" data-scene="floor2">
-      <canvas class="env-canvas" id="floor2Canvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="floor-overlay">
-        <header class="floor-header">
-          <span class="floor-eyebrow">FLOOR II</span>
-          <h2 class="floor-title">THE STAIRCASE</h2>
-          <p class="floor-desc">The spiral twists endlessly upward. Weathered stone groans underfoot.</p>
-        </header>
-
-        <!-- Scratched Messages on Wall and Railings -->
-        <div class="inscriptions-list">
-          <button class="scratch-item" data-text="The stairs weren't this long yesterday.">
-            <span class="scratch-rune">†</span> "The stairs weren't this long yesterday."
-          </button>
-          <button class="scratch-item" data-text="Don't count the steps. They don't always agree.">
-            <span class="scratch-rune">†</span> "Don't count the steps. They don't always agree."
-          </button>
-          <button class="scratch-item" data-text="I came looking for an exit.">
-            <span class="scratch-rune">†</span> "I came looking for an exit."
-          </button>
-          <button class="scratch-item" data-text="I found another floor instead.">
-            <span class="scratch-rune">†</span> "I found another floor instead."
-          </button>
-        </div>
-
-        <!-- The slowly revealing inscription -->
-        <div class="revealing-inscription" id="revealingInscription">
-          <span class="revealing-inscription__line">Every step you take has already been taken</span>
-          <span class="revealing-inscription__line">by someone who never found the bottom again.</span>
-        </div>
-
-        <div class="floor-actions">
-          <button class="action-btn" id="climbStairsActionBtn">Climb Higher [ Step Up ]</button>
-          <button class="action-btn" id="ascendFloor3Btn">Ascend to Floor III: The Windows →</button>
-          <button class="action-btn action-btn--subtle" id="descendFloor1Btn">← Descend to Entrance</button>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         FLOOR 3 — THE WINDOWS
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--floor3" id="scene-floor3" data-scene="floor3">
-      <canvas class="env-canvas" id="floor3Canvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="floor-overlay">
-        <header class="floor-header">
-          <span class="floor-eyebrow">FLOOR III</span>
-          <h2 class="floor-title">THE WINDOWS</h2>
-          <p class="floor-desc">Four windows face four horizons. None of them belong to this world.</p>
-        </header>
-
-        <!-- 4 Impossible Windows -->
-        <div class="windows-grid">
-          <button class="window-card" data-window="1" aria-label="Inspect Window 1: A sunny beach">
-            <span class="window-num">I</span>
-            <span class="window-label">Sunny Beach</span>
-            <span class="window-sub">Calm sun despite the storm</span>
-          </button>
-
-          <button class="window-card" data-window="2" aria-label="Inspect Window 2: Distant Lighthouse">
-            <span class="window-num">II</span>
-            <span class="window-label">The Lighthouse</span>
-            <span class="window-sub">Watching itself from afar</span>
-          </button>
-
-          <button class="window-card" data-window="3" aria-label="Inspect Window 3: The Ghost Ship">
-            <span class="window-num">III</span>
-            <span class="window-label">Motionless Ship</span>
-            <span class="window-sub">Sails furled in frozen mist</span>
-          </button>
-
-          <button class="window-card" data-window="4" aria-label="Inspect Window 4: The Abyssal Ocean">
-            <span class="window-num">IV</span>
-            <span class="window-label">Endless Void</span>
-            <span class="window-sub">Ocean with no horizon</span>
-          </button>
-        </div>
-
-        <blockquote class="wall-carving">
-          "If you can see the lighthouse from here, you're standing in the wrong place."
-        </blockquote>
-
-        <div class="floor-actions">
-          <button class="action-btn" id="ascendFloor4Btn">Ascend to Floor IV: The Signal Room →</button>
-          <button class="action-btn action-btn--subtle" id="descendFloor2Btn">← Descend to The Staircase</button>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         FLOOR 4 — THE SIGNAL ROOM
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--floor4" id="scene-floor4" data-scene="floor4">
-      <canvas class="env-canvas" id="floor4Canvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="floor-overlay">
-        <header class="floor-header">
-          <span class="floor-eyebrow">FLOOR IV</span>
-          <h2 class="floor-title">THE SIGNAL ROOM</h2>
-          <p class="floor-desc">Vacuum tubes hiss in the dark. An analog dial searches for voices beyond the map.</p>
-        </header>
-
-        <!-- Tactile Radio Frequency Tuner -->
-        <div class="radio-tuner" id="radioTuner">
-          <div class="radio-display">
-            <div class="radio-freq-readout">
-              <span class="radio-freq-label">FREQUENCY</span>
-              <span class="radio-freq-val" id="radioFreqVal">404.0</span>
-              <span class="radio-freq-unit">MHz</span>
+  <main id="mainContent">
+    <!-- Hero Showcase Section -->
+    <section class="ns-hero" aria-labelledby="heroHeading">
+      <div class="ns-hero__glow" aria-hidden="true"></div>
+      <div class="ns-container ns-hero__grid">
+        <div class="ns-hero__copy">
+          <span class="ns-badge">AUTUMN ARCHIVAL EDITION · CURATED IN PRINT</span>
+          <h1 class="ns-hero__title" id="heroHeading">Stories Worth Getting Lost In.</h1>
+          <p class="ns-hero__subtitle">
+            An independent online bookshop devoted to unforgettable hardcovers, luminous worldbuilding, unsettling classics, and rare speculative fiction.
+          </p>
+          <div class="ns-hero__actions">
+            <a href="#catalog" class="ns-btn ns-btn--primary">Browse Full Catalog</a>
+            <a href="#featured" class="ns-btn ns-btn--ghost">Explore Featured</a>
+          </div>
+          <dl class="ns-hero__metrics" aria-label="Bookstore highlights">
+            <div>
+              <dt>Titles in Print</dt>
+              <dd>12 Curated Works</dd>
             </div>
-            <div class="radio-signal-meter">
-              <span class="meter-label">SIGNAL</span>
-              <div class="meter-bar"><div class="meter-fill" id="meterFill"></div></div>
+            <div>
+              <dt>Genres</dt>
+              <dd>6 Signature Collections</dd>
             </div>
-          </div>
-
-          <!-- Tactile Slider & Controls -->
-          <div class="radio-controls">
-            <button class="dial-step-btn" id="dialDownBtn" aria-label="Step frequency down">◄ -0.1</button>
-            <input type="range" class="radio-dial-slider" id="radioDialSlider" min="400.0" max="408.0" step="0.1" value="404.0" aria-label="Frequency tuning dial" />
-            <button class="dial-step-btn" id="dialUpBtn" aria-label="Step frequency up">+0.1 ►</button>
-          </div>
-
-          <!-- Decrypted Radio Transcript Terminal -->
-          <div class="radio-transcript" id="radioTranscript" aria-live="polite">
-            <span class="transcript-status" id="transcriptStatus">[CARRIER DRIFT — TUNING STATIC]</span>
-            <p class="transcript-msg" id="transcriptMsg">Rotate the frequency dial to intercept broadcasts.</p>
-          </div>
-        </div>
-
-        <!-- Clue unlocked indicator -->
-        <div class="signal-clue-unlocked" id="signalClueUnlocked" style="display: none;">
-          <span class="clue-glyph">◈</span>
-          <span class="clue-lead">TRANSMISSION IDENTIFIED: ACCESS TO LANTERN ROOM UNLOCKED</span>
-        </div>
-
-        <div class="floor-actions">
-          <button class="action-btn action-btn--highlight" id="ascendFloor5Btn" disabled>
-            Ascend Iron Ladder to Floor V: The Lantern Room →
-          </button>
-          <button class="action-btn action-btn--subtle" id="descendFloor3Btn">← Descend to The Windows</button>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ─────────────────────────────────────────────
-         FLOOR 5 — THE LANTERN ROOM
-    ───────────────────────────────────────────── -->
-    <section class="scene scene--floor5" id="scene-floor5" data-scene="floor5">
-      <canvas class="env-canvas" id="floor5Canvas" aria-hidden="true"></canvas>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette vignette--heavy" aria-hidden="true"></div>
-
-      <div class="floor-overlay">
-        <header class="floor-header">
-          <span class="floor-eyebrow">FLOOR V</span>
-          <h2 class="floor-title">THE LANTERN ROOM</h2>
-          <p class="floor-desc">The top of the world. Rain lashes the glass. The giant lens sweeps through you.</p>
-        </header>
-
-        <blockquote class="wall-carving wall-carving--apex">
-          "If you made it this far, you already know something is wrong."
-        </blockquote>
-
-        <!-- Central Interactive Computer Terminal -->
-        <div class="terminal-container" id="terminalContainer">
-          <div class="terminal-bezel">
-            <div class="terminal-screen" id="terminalScreen">
-              <div class="terminal-idle" id="terminalIdle">
-                <span class="terminal-blip">●</span>
-                <p class="terminal-idle-text">TERMINAL STANDBY // CRT SYSTEM READY</p>
-                <button class="terminal-power-btn" id="terminalPowerBtn">[ INITIALIZE TERMINAL ]</button>
-              </div>
-
-              <div class="terminal-active" id="terminalActive" style="display: none;">
-                <div class="terminal-log" id="terminalLog"></div>
-              </div>
+            <div>
+              <dt>Dispatch</dt>
+              <dd>Ships Same Day</dd>
             </div>
-          </div>
+          </dl>
         </div>
 
-        <div class="floor-actions">
-          <button class="action-btn action-btn--subtle" id="descendFloor4Btn">← Descend to Signal Room</button>
-          <button class="action-btn action-btn--subtle" id="returnShoreBtn">Return to Shore</button>
-        </div>
-      </div>
-
-      <!-- ── Climax Overlay (Emerges as terminal reveals truth) -->
-      <div class="climax-overlay" id="climaxOverlay" aria-live="polite" style="display: none;">
-        <div class="climax-narrative" id="climaxNarrative">
-          <p class="climax-line" id="narrativeLine1">You thought you were looking for a place.</p>
-          <p class="climax-line" id="narrativeLine2">But this place was never there.</p>
-          <p class="climax-line" id="narrativeLine3">Every lost page needs somewhere to disappear.</p>
-          <p class="climax-line" id="narrativeLine4">This is where they end up.</p>
-          <p class="climax-line climax-line--truth" id="narrativeLine5">THE LIGHTHOUSE IS THE ERROR.</p>
-        </div>
-
-        <div class="climax-verdict" id="climaxVerdict" style="display: none;">
-          <h1 class="climax-headline">"YOU WERE NEVER MEANT TO EXIST HERE."</h1>
-          <p class="climax-subheadline">THE LIGHT IS STILL ON.</p>
-
-          <div class="climax-choices" id="climaxChoices">
-            <button class="climax-btn" id="returnWorldBtn">[ RETURN TO THE REAL WORLD ]</button>
-            <button class="climax-btn climax-btn--alt" id="stayLongerBtn">[ STAY A LITTLE LONGER ]</button>
-          </div>
-
-          <!-- Hidden final revelation upon choosing to stay -->
-          <div class="final-lingering" id="finalLingering" style="display: none;">
-            <blockquote class="lingering-inscription">
-              "Somewhere, another light has just turned on."
-            </blockquote>
-            <p class="lingering-thought">If this place never existed, why did it remember you?</p>
-            <button class="climax-btn" id="finalExitBtn">[ RETURN TO THE REAL WORLD ]</button>
+        <div class="ns-hero__showcase" aria-hidden="true">
+          <div class="ns-hero__stack">
+            <img src="/books/covers/solaris.svg" alt="" class="ns-hero__card ns-hero__card--left" />
+            <img src="/books/covers/piranesi.svg" alt="" class="ns-hero__card ns-hero__card--center" />
+            <img src="/books/covers/shadow-of-the-wind.svg" alt="" class="ns-hero__card ns-hero__card--right" />
           </div>
         </div>
       </div>
     </section>
 
+    <!-- Featured Curated Spotlight -->
+    <section class="ns-section ns-section--charcoal" id="featured" aria-labelledby="featuredHeading">
+      <div class="ns-container">
+        <div class="ns-section__header">
+          <div>
+            <span class="ns-eyebrow">EDITORS' SELECTION</span>
+            <h2 class="ns-section__title" id="featuredHeading">Featured Editions</h2>
+          </div>
+          <a href="#catalog" class="ns-section__more">View all 12 titles &rarr;</a>
+        </div>
+        <div class="ns-featured-grid" id="featuredGrid"></div>
+      </div>
+    </section>
+
+    <!-- Categories + Complete Catalog -->
+    <section class="ns-section" id="catalog" aria-labelledby="catalogHeading">
+      <div class="ns-container">
+        <div class="ns-catalog-toolbar" id="categories">
+          <div>
+            <span class="ns-eyebrow">BROWSE COLLECTION</span>
+            <h2 class="ns-section__title" id="catalogHeading">Complete Book Catalogue</h2>
+          </div>
+          <p class="ns-result-count" id="catalogCount" aria-live="polite">Showing 12 of 12 titles</p>
+        </div>
+
+        <div class="ns-categories" role="group" aria-label="Filter catalog by genre" id="categoryBar">
+          <button type="button" class="ns-cat-pill is-active" data-category="All" aria-pressed="true">All Books</button>
+          <button type="button" class="ns-cat-pill" data-category="Fiction" aria-pressed="false">Fiction</button>
+          <button type="button" class="ns-cat-pill" data-category="Mystery" aria-pressed="false">Mystery</button>
+          <button type="button" class="ns-cat-pill" data-category="Horror" aria-pressed="false">Horror</button>
+          <button type="button" class="ns-cat-pill" data-category="Fantasy" aria-pressed="false">Fantasy</button>
+          <button type="button" class="ns-cat-pill" data-category="Science Fiction" aria-pressed="false">Science Fiction</button>
+          <button type="button" class="ns-cat-pill" data-category="Classics" aria-pressed="false">Classics</button>
+        </div>
+
+        <div class="ns-book-grid" id="catalogGrid"></div>
+
+        <div class="ns-empty-state" id="emptyState" hidden>
+          <h3>No matching editions found</h3>
+          <p>Try a different title, author name, or reset the active genre filter.</p>
+          <button type="button" class="ns-btn ns-btn--primary" id="resetFiltersBtn">Reset Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Value Banner -->
+    <section class="ns-section ns-section--charcoal" id="about" aria-labelledby="aboutHeading">
+      <div class="ns-container ns-perks-grid">
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">01</span>
+          <h3 id="aboutHeading">Archival Smyth-Sewn Bindings</h3>
+          <p>Every hardcover in the Night Shelf catalog is printed on acid-free cream stock designed to open flat and endure decades of late-night reading.</p>
+        </div>
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">02</span>
+          <h3>Instant Curatorial Notes</h3>
+          <p>Open Quick View on any edition to inspect full literary notes, page count, publication year, and binding specifications before purchasing.</p>
+        </div>
+        <div class="ns-perk-card">
+          <span class="ns-perk-card__num">03</span>
+          <h3>Worldwide Direct Dispatch</h3>
+          <p>Packed individually in reinforced moisture-barrier sleeves and dispatched within hours from our independent bookroom.</p>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- ═══════════════════════════════════════════════════
-       UNIVERSAL DISCOVERY MODAL / INSPECTION CARD
-  ═══════════════════════════════════════════════════ -->
-  <aside class="discovery-modal" id="discoveryModal" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="discovery-card" id="discoveryCard">
-      <span class="discovery-eyebrow" id="discoveryEyebrow">INSCRIPTION DISCOVERED</span>
-      <h3 class="discovery-title" id="discoveryTitle"></h3>
-      <div class="discovery-body" id="discoveryBody"></div>
-      <button class="action-btn discovery-close" id="discoveryCloseBtn">[ RETURN TO ROOM ]</button>
+  <!-- Modern Footer -->
+  <footer class="ns-footer" role="contentinfo">
+    <div class="ns-container ns-footer__grid">
+      <div class="ns-footer__brand">
+        <div class="ns-logo__name">NIGHT SHELF</div>
+        <p class="ns-footer__desc">Independent online bookstore curating literature after dark. Clean typography, enduring bindings, thoughtfully indexed editions.</p>
+      </div>
+      <div>
+        <h3 class="ns-footer__heading">Browse Shelves</h3>
+        <ul class="ns-footer__links">
+          <li><a href="#featured">Featured Spotlights</a></li>
+          <li><a href="#catalog" data-footer-cat="Fiction">Literary Fiction</a></li>
+          <li><a href="#catalog" data-footer-cat="Mystery">Mystery &amp; Noir</a></li>
+          <li><a href="#catalog" data-footer-cat="Horror">Atmospheric Horror</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="ns-footer__heading">Collections</h3>
+        <ul class="ns-footer__links">
+          <li><a href="#catalog" data-footer-cat="Fantasy">Speculative Fantasy</a></li>
+          <li><a href="#catalog" data-footer-cat="Science Fiction">Science Fiction</a></li>
+          <li><a href="#catalog" data-footer-cat="Classics">Modern &amp; Gothic Classics</a></li>
+          <li><a href="#catalog" data-footer-cat="All">Complete 12-Title Index</a></li>
+        </ul>
+      </div>
     </div>
-  </aside>
+    <div class="ns-container ns-footer__bottom">
+      <span>&copy; 2026 Night Shelf Bookshop. All rights reserved.</span>
+      <span class="ns-footer__mono">CURATED ARCHIVAL PRINT · FAST DIRECT DISPATCH</span>
+    </div>
+  </footer>
 
-  <!-- ═══════════════════════════════════════════════════
-       TRANSITION OVERLAY
-  ═══════════════════════════════════════════════════ -->
-  <div class="transition-overlay" id="transitionOverlay" aria-hidden="true"></div>
+  <!-- Accessible Book Quick-View Modal -->
+  <div class="ns-modal-backdrop" id="bookModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalBookTitle">
+    <div class="ns-modal">
+      <button type="button" class="ns-modal__close" id="modalCloseBtn" aria-label="Close book details">&times;</button>
+      <div class="ns-modal__body">
+        <div class="ns-modal__cover-wrap">
+          <img id="modalCover" src="" alt="" class="ns-modal__cover" />
+        </div>
+        <div class="ns-modal__info">
+          <span class="ns-genre-pill" id="modalGenre"></span>
+          <h2 class="ns-modal__title" id="modalBookTitle"></h2>
+          <p class="ns-modal__author" id="modalAuthor"></p>
+          <p class="ns-modal__price" id="modalPrice"></p>
+          <p class="ns-modal__synopsis" id="modalSynopsis"></p>
+          <dl class="ns-modal__specs">
+            <div><dt>Format</dt><dd id="modalFormat">Hardcover Archival Edition</dd></div>
+            <div><dt>Pages</dt><dd id="modalPages"></dd></div>
+            <div><dt>Published</dt><dd id="modalYear"></dd></div>
+          </dl>
+          <div class="ns-modal__actions">
+            <button type="button" class="ns-btn ns-btn--primary ns-buy-btn" id="modalBuyBtn">Buy Now</button>
+            <button type="button" class="ns-btn ns-btn--ghost" id="modalCancelBtn">Continue Browsing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-  <!-- ═══════════════════════════════════════════════════
-       AMBIENT AUDIO
-  ═══════════════════════════════════════════════════ -->
-  <audio id="ambientAudio" loop preload="none"></audio>
+  <!-- Intentional, unsettling Buy Now dispatch veil before entering Lighthouse 404 -->
+  <div class="ns-dispatch-overlay" id="dispatchOverlay" hidden aria-live="assertive" role="status">
+    <div class="ns-dispatch__veil" aria-hidden="true"></div>
+    <div class="ns-dispatch__panel">
+      <span class="ns-dispatch__code" id="dispatchCode">DISPATCHING EDITION...</span>
+      <p class="ns-dispatch__title" id="dispatchTitle">Searching off-chart coordinates.</p>
+    </div>
+  </div>
 
-  <!-- Scripts -->
-  <script src="/js/state.js"></script>
-  <script src="/js/audio.js"></script>
-  <script src="/js/horror-audio.js"></script>
-  <script src="/js/canvas-opening.js"></script>
-  <script src="/js/canvas-exterior.js"></script>
-  <script src="/js/canvas-floor1.js"></script>
-  <script src="/js/canvas-floor2.js"></script>
-  <script src="/js/canvas-floor3.js"></script>
-  <script src="/js/canvas-floor4.js"></script>
-  <script src="/js/canvas-floor5.js"></script>
-  <script src="/js/scenes.js"></script>
-  <script src="/js/app.js"></script>
-  <script type="module" src="/js/cinematic-3d.js"></script>
+  <script src="/books/js/books.js"></script>
 </body>
 </html>

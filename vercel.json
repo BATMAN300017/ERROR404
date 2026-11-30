@@ -4,6 +4,13 @@
   "trailingSlash": false,
   "routes": [
     {
+      "src": "^/books/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
       "handle": "filesystem"
     },
     {

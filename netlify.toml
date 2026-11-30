@@ -1,6 +1,16 @@
-# Netlify configuration for The Last Lighthouse
+# Netlify configuration for Night Shelf & The Last Lighthouse
 [build]
   publish = "."
+
+[[redirects]]
+  from = "/books"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/books/"
+  to = "/"
+  status = 301
 
 [[redirects]]
   from = "/*"

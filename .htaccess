@@ -1,5 +1,9 @@
-# Apache configuration for The Last Lighthouse
+# Apache configuration for Night Shelf & The Last Lighthouse
 ErrorDocument 404 /404.html
+
+<IfModule mod_alias.c>
+  RedirectMatch 301 ^/books/?$ /
+</IfModule>
 
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"

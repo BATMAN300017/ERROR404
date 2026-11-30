@@ -1,4 +1,8 @@
 # Cloudflare Pages / Workers Redirects Configuration
+# Legacy bookstore route redirects cleanly to the root Bookstore (/).
+/books / 301
+/books/ / 301
+
 # Note: Cloudflare _redirects syntax only allows 200, 301, 302, 303, 307, 308.
 # Status 404 is invalid in _redirects [code: 100324].
 # Custom 404 handling is configured in wrangler.jsonc via assets.not_found_handling = "404-page".

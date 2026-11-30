@@ -162,8 +162,6 @@ class LastLighthouseCinematic {
     this.escapeMobileTapBtn = document.getElementById('escapeMobileTapBtn');
     this.gameOverOverlay = document.getElementById('gameOverOverlay');
     this.restartFilmBtn = document.getElementById('restartFilmBtn');
-    this.openingGateOverlay = document.getElementById('openingGateOverlay');
-    this.enterLighthouseBtn = document.getElementById('enterLighthouseBtn');
     this.rotateOverlay = document.getElementById('rotateOverlay');
     this.cctvEscapeKeyBtn = document.getElementById('cctvEscapeKeyBtn');
     this.cinematicLoader = document.getElementById('cinematicLoader');
@@ -234,13 +232,14 @@ class LastLighthouseCinematic {
     this.compassNeedle = null;
 
     // Runtime state
-    this.hasEnteredLighthouse = false;
+    this.hasEnteredLighthouse = true;
     this.escapeKeyNavigating = false;
     this.isMobileDevice = this.detectMobileDevice();
     this.isPortraitBlocked = false;
     this.escapePausedRemainingMs = null;
     this._orientationResizeTimer = null;
     this._initialFrameRendered = false;
+    this._pendingScene1Transition = false;
     this.isLimping = false;
     this.limpCycle = 0;
     this.jumpScareTriggered = false;
@@ -312,6 +311,10 @@ class LastLighthouseCinematic {
       this.clock?.getDelta();
       window.HorrorAudio?.setOrientationPaused?.(false);
       this.onResize();
+      if (this._pendingScene1Transition) {
+        this._pendingScene1Transition = false;
+        this.onSceneTransition(1);
+      }
     }
   }
 
@@ -432,6 +435,14 @@ class LastLighthouseCinematic {
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.key === ' ') {
+        // Allow native keyboard Space activation when the Scene 11 physical ESCAPE key button has focus
+        if (
+          document.activeElement === this.cctvEscapeKeyBtn &&
+          this.currentSceneIndex === 11 &&
+          this.cctvStation?.exitUnlocked
+        ) {
+          return;
+        }
         // Prevent webpage scrolling or accidental activation of focused controls
         e.preventDefault();
         if (e.repeat || this.isPortraitBlocked) return;
@@ -460,12 +471,6 @@ class LastLighthouseCinematic {
     if (this.restartFilmBtn) {
       this.restartFilmBtn.addEventListener('click', () => {
         this.restartExperience();
-      });
-    }
-
-    if (this.enterLighthouseBtn) {
-      this.enterLighthouseBtn.addEventListener('click', () => {
-        this.startHorrorExperience();
       });
     }
 
@@ -519,40 +524,22 @@ class LastLighthouseCinematic {
     }
 
     this.hideLoader();
-    this.syncOrientationState();
-
-    // Open eyelids over moonlit ocean behind the arrival choice gate without auto-starting horror story
-    if (this.eyelidTop && this.eyelidBottom) {
-      this.eyelidTop.style.transform = 'translateY(-100%)';
-      this.eyelidBottom.style.transform = 'translateY(100%)';
-    }
-    this.camera.position.set(0, getIslandElevation(0, 16.0) + 1.85, 16.0);
-    this.camera.lookAt(18, 6.0, -140.0);
-
-    this.animate = this.animate.bind(this);
-    requestAnimationFrame(this.animate);
-  }
-
-  startHorrorExperience() {
-    if (this.hasEnteredLighthouse || this.isPortraitBlocked) return;
-    this.hasEnteredLighthouse = true;
-
-    if (this.openingGateOverlay) {
-      this.openingGateOverlay.classList.remove('is-active');
-      this.openingGateOverlay.setAttribute('aria-hidden', 'true');
-    }
-    if (this.enterLighthouseBtn && typeof this.enterLighthouseBtn.blur === 'function') {
-      this.enterLighthouseBtn.blur();
-    }
+    this.resetWorldState();
+    this.elapsedTime = 0;
+    this.currentSceneIndex = 1;
     if (this.eyelidTop && this.eyelidBottom) {
       this.eyelidTop.style.transform = 'translateY(0%)';
       this.eyelidBottom.style.transform = 'translateY(0%)';
     }
+    this.syncOrientationState();
+    if (this.isPortraitBlocked) {
+      this._pendingScene1Transition = true;
+    } else {
+      this.onSceneTransition(1);
+    }
 
-    this.resetWorldState();
-    this.elapsedTime = 0;
-    this.currentSceneIndex = 1;
-    this.onSceneTransition(1);
+    this.animate = this.animate.bind(this);
+    requestAnimationFrame(this.animate);
   }
 
   triggerPhysicalEscapeKey() {
@@ -560,9 +547,9 @@ class LastLighthouseCinematic {
     this.escapeKeyNavigating = true;
     this.cctvStation?.pressEscapeKey();
     window.HorrorAudio?.playPhysicalKeyClick();
-    // Brief mechanical key-press downward animation before same-tab redirect to /books/
+    // Brief mechanical key-press downward animation before returning directly to Bookstore (/)
     setTimeout(() => {
-      window.location.assign('/books/');
+      window.location.assign('/');
     }, 170);
   }
 
@@ -2040,15 +2027,6 @@ class LastLighthouseCinematic {
 
   updateCinematicTimeline(dt) {
     if (this.isPortraitBlocked) {
-      return;
-    }
-
-    // Pause horror story completely behind the arrival screen until visitor chooses ENTER THE LIGHTHOUSE
-    if (!this.hasEnteredLighthouse) {
-      const tIdle = this.clock.elapsedTime;
-      const gY = getIslandElevation(0, 16.0);
-      this.camera.position.set(Math.sin(tIdle * 0.18) * 0.45, gY + 1.85, 16.0);
-      this.camera.lookAt(18 + Math.sin(tIdle * 0.12) * 4.0, 6.5, -140.0);
       return;
     }
 

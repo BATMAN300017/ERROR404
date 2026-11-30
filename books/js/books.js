@@ -168,16 +168,60 @@ const BOOKS_CATALOG = [
   }
 ];
 
-function navigateBackToLighthouse() {
-  // Same-tab navigation back to the main Lighthouse 404 landing route
-  window.location.assign('/');
+const LIGHTHOUSE_ENTRY_ROUTE = '/beyond-the-map';
+let isDispatchingToLighthouse = false;
+
+function resetDispatchOverlay() {
+  isDispatchingToLighthouse = false;
+  const overlay = document.getElementById('dispatchOverlay');
+  if (overlay) {
+    overlay.classList.remove('is-active', 'is-lost');
+    overlay.hidden = true;
+  }
 }
+
+function navigateToLighthouseHorror(book) {
+  if (isDispatchingToLighthouse) return;
+  isDispatchingToLighthouse = true;
+
+  const overlay = document.getElementById('dispatchOverlay');
+  const codeEl = document.getElementById('dispatchCode');
+  const titleEl = document.getElementById('dispatchTitle');
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!overlay || reducedMotion) {
+    // Immediate same-tab navigation into the 404 Lighthouse route
+    window.location.assign(LIGHTHOUSE_ENTRY_ROUTE);
+    return;
+  }
+
+  overlay.hidden = false;
+  if (codeEl) codeEl.textContent = `DISPATCHING // ${(book?.title || 'EDITION').toUpperCase()}`;
+  if (titleEl) titleEl.textContent = 'The sea is taking your order somewhere unexpected...';
+  overlay.classList.remove('is-lost');
+  requestAnimationFrame(() => {
+    overlay.classList.add('is-active');
+  });
+
+  setTimeout(() => {
+    overlay.classList.add('is-lost');
+    if (codeEl) codeEl.textContent = 'ERROR 404 // SIGNAL UNMAPPED';
+    if (titleEl) titleEl.textContent = 'You were never meant to find this shore.';
+  }, 170);
+
+  setTimeout(() => {
+    window.location.assign(LIGHTHOUSE_ENTRY_ROUTE);
+  }, 410);
+}
+
+window.addEventListener('pageshow', resetDispatchOverlay);
 
 class NightShelfStore {
   constructor() {
     this.activeCategory = 'All';
     this.searchQuery = '';
     this.lastTriggerEl = null;
+    this.currentModalBook = null;
 
     this.featuredGrid = document.getElementById('featuredGrid');
     this.catalogGrid = document.getElementById('catalogGrid');
@@ -261,7 +305,7 @@ class NightShelfStore {
     buyBtn.className = 'ns-btn ns-btn--primary ns-btn--card-buy ns-buy-btn';
     buyBtn.textContent = 'Buy Now';
     buyBtn.setAttribute('aria-label', `Buy Now: ${book.title} by ${book.author}`);
-    buyBtn.addEventListener('click', () => navigateBackToLighthouse());
+    buyBtn.addEventListener('click', () => navigateToLighthouseHorror(book));
 
     const detailsBtn = document.createElement('button');
     detailsBtn.type = 'button';
@@ -329,6 +373,7 @@ class NightShelfStore {
   openModal(book, triggerEl) {
     if (!this.modalBackdrop) return;
     this.lastTriggerEl = triggerEl || document.activeElement;
+    this.currentModalBook = book;
 
     if (this.modalCover) {
       this.modalCover.src = book.cover;
@@ -437,7 +482,7 @@ class NightShelfStore {
 
     if (this.modalCloseBtn) this.modalCloseBtn.addEventListener('click', () => this.closeModal());
     if (this.modalCancelBtn) this.modalCancelBtn.addEventListener('click', () => this.closeModal());
-    if (this.modalBuyBtn) this.modalBuyBtn.addEventListener('click', () => navigateBackToLighthouse());
+    if (this.modalBuyBtn) this.modalBuyBtn.addEventListener('click', () => navigateToLighthouseHorror(this.currentModalBook));
 
     if (this.modalBackdrop) {
       this.modalBackdrop.addEventListener('click', (e) => {

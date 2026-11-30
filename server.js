@@ -1,10 +1,11 @@
 /**
- * server.js — Production / Development HTTP Server for The Last Lighthouse
+ * server.js — Production / Development HTTP Server for Night Shelf & The Last Lighthouse
  *
  * Requirements:
  *   - Serves static assets (CSS, JS, etc.) with correct MIME types and HTTP 200.
- *   - Serves "/" with HTTP 200.
- *   - Serves any nonexistent route with a GENUINE HTTP 404 status code
+ *   - Serves "/" with HTTP 200 (Night Shelf Bookstore).
+ *   - Redirects "/books" and "/books/" to "/" with HTTP 301.
+ *   - Serves any nonexistent route (including "/beyond-the-map") with a GENUINE HTTP 404
  *     and the complete The Last Lighthouse 404 experience!
  *   - Zero external dependencies (runs with standard Node.js).
  */
@@ -69,7 +70,17 @@ function handle404(req, res) {
 const server = http.createServer((req, res) => {
   // Parse clean path
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  let pathname = decodeURIComponent(parsedUrl.pathname);
+  const pathname = decodeURIComponent(parsedUrl.pathname);
+
+  // Redirect legacy /books/ entry cleanly to root Bookstore (/)
+  if (pathname === '/books' || pathname === '/books/') {
+    res.writeHead(301, {
+      'Location': '/',
+      'Cache-Control': 'no-cache, must-revalidate'
+    });
+    res.end();
+    return;
+  }
 
   // Normalize path to prevent directory traversal
   let safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
