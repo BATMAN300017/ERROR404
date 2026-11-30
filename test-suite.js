@@ -59,14 +59,14 @@ function runTests() {
       const jsRes = await httpGet('/js/app.js');
       assert(jsRes.statusCode === 200, `JS asset returns HTTP 200 (Got: ${jsRes.statusCode})`);
 
-      // ── TEST 3: Genuine HTTP 404 on nonexistent URL #1
-      const notFound1 = await httpGet('/nonexistent-page');
-      assert(notFound1.statusCode === 404, `Missing URL '/nonexistent-page' returns genuine HTTP 404 (Got: ${notFound1.statusCode})`);
-      assert(notFound1.body.includes('THE LAST LIGHTHOUSE'), `404 response serves the full Last Lighthouse experience`);
-
-      // ── TEST 4: Genuine HTTP 404 on deep nonexistent URL #2
-      const notFound2 = await httpGet('/deep/path/abyss/missing-page.html');
-      assert(notFound2.statusCode === 404, `Deep URL '/deep/path/abyss/missing-page.html' returns genuine HTTP 404 (Got: ${notFound2.statusCode})`);
+      // ── TEST 3: Genuine HTTP 404 on top-level and nested nonexistent URLs
+      const notFoundUrls = ['/nonexistent-page', '/ghost', '/deep/lost/page', '/this-page-does-not-exist', '/deep/path/abyss/missing-page.html'];
+      for (const nfUrl of notFoundUrls) {
+        const nfRes = await httpGet(nfUrl);
+        assert(nfRes.statusCode === 404, `Missing URL '${nfUrl}' returns genuine HTTP 404 (Got: ${nfRes.statusCode})`);
+        assert(!nfRes.headers.location, `Missing URL '${nfUrl}' does NOT redirect (Location: ${nfRes.headers.location || 'none'})`);
+        assert(nfRes.body.includes('THE LAST LIGHTHOUSE'), `404 response for '${nfUrl}' serves the full Last Lighthouse experience`);
+      }
 
       // ── TEST 5: HTML structure contains all 5 floors and canvases
       const htmlContent = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
