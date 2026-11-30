@@ -1,4 +1,9 @@
 # 🌊 The Last Lighthouse
+****I wanted to make this experience rather than simple 404 page.****
+
+****You just have buy the book from the store.****
+
+****PLEASE see this with sound on.****
 
 **Not every lost page wants to be found.**
 
