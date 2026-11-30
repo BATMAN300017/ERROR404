@@ -2360,84 +2360,164 @@ html, body {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   FLOOR V CCTV CONTROL ROOM OPTIONAL EXIT OVERLAY
+   OPENING LANDING GATE (BEFORE ENTERING THE LIGHTHOUSE EXPERIENCE)
    ══════════════════════════════════════════════════════════════════ */
-.cctv-exit-overlay {
+.opening-gate-overlay {
   position: fixed;
-  top: clamp(42px, 7vh, 78px);
-  left: 50%;
-  transform: translateX(-50%) translateY(-10px);
-  z-index: 542;
-  width: min(760px, 92vw);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.6s ease, transform 0.6s var(--ease-cinematic);
-}
-
-.cctv-exit-overlay.is-active {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
-}
-
-.cctv-exit-bar {
+  inset: 0;
+  z-index: 548;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  padding: 0.85rem 1.35rem;
-  background: rgba(5, 11, 20, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.48);
-  box-shadow: 0 0 28px rgba(14, 165, 233, 0.24), inset 0 0 20px rgba(14, 165, 233, 0.12);
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 44%, rgba(6, 15, 28, 0.56) 0%, rgba(2, 5, 10, 0.90) 68%, rgba(1, 3, 6, 0.96) 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.85s var(--ease-cinematic);
+}
+
+.opening-gate-overlay.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.opening-gate-mist {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 82%, rgba(45, 95, 140, 0.16) 0%, transparent 62%);
+  pointer-events: none;
+}
+
+.opening-gate-card {
+  position: relative;
+  z-index: 2;
+  max-width: 720px;
+  width: 92%;
+  padding: clamp(2.1rem, 4.5vw, 3.2rem) clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid rgba(155, 200, 232, 0.24);
+  background: rgba(3, 8, 16, 0.78);
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.75), inset 0 0 36px rgba(24, 58, 92, 0.18);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-.cctv-exit-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.22rem;
-}
-
-.cctv-exit-tag {
+.opening-gate-eyebrow {
+  display: block;
   font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.24em;
-  color: #38bdf8;
+  font-size: 0.74rem;
+  letter-spacing: 0.34em;
+  color: #82b4d6;
   text-transform: uppercase;
+  margin-bottom: 0.85rem;
 }
 
-.cctv-exit-msg {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: clamp(0.76rem, 1.15vw, 0.9rem);
-  letter-spacing: 0.08em;
-  color: #e2f1ff;
-}
-
-.cctv-exit-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.65rem 1.2rem;
-  background: rgba(14, 165, 233, 0.18);
-  border: 1px solid #38bdf8;
-  color: #ffffff;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
+.opening-gate-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 4.4vw, 3.1rem);
   font-weight: 400;
   letter-spacing: 0.14em;
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
-  transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  color: #edf4fb;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.95);
 }
 
-.cctv-exit-btn:hover,
-.cctv-exit-btn:focus-visible {
-  background: rgba(56, 189, 248, 0.34);
-  box-shadow: 0 0 26px rgba(56, 189, 248, 0.55);
+.opening-gate-lead {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 1.1vw, 0.88rem);
+  letter-spacing: 0.24em;
+  color: #b4cde0;
+}
+
+.opening-gate-sub {
+  margin: 0 auto 2.15rem;
+  max-width: 48ch;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(1.02rem, 1.55vw, 1.24rem);
+  color: #8b9eae;
+}
+
+.opening-gate-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+}
+
+.gate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 230px;
+  padding: 0.92rem 1.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.gate-btn--lighthouse {
+  background: rgba(12, 22, 34, 0.82);
+  border: 1px solid rgba(185, 212, 232, 0.45);
+  color: #edf4fb;
+}
+
+.gate-btn--lighthouse:hover,
+.gate-btn--lighthouse:focus-visible {
+  background: rgba(155, 200, 232, 0.18);
+  border-color: #cde6f8;
+  box-shadow: 0 0 24px rgba(155, 200, 232, 0.28);
   transform: translateY(-1px);
-  outline: 2px solid #7dd3fc;
+  outline: 2px solid #9bc8e8;
   outline-offset: 2px;
+}
+
+.gate-btn--bookstore {
+  background: rgba(8, 22, 38, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #bae6fd;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
+}
+
+.gate-btn--bookstore:hover,
+.gate-btn--bookstore:focus-visible {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.42);
+  transform: translateY(-1px);
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PHYSICAL 3D KEYBOARD ESCAPE KEY PROJECTED HITBOX (SCENE 11)
+   ══════════════════════════════════════════════════════════════════ */
+.cctv-escape-key-hitbox {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 542;
+  padding: 0;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cctv-escape-key-hitbox:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
 }

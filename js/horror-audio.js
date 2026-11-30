@@ -591,6 +591,46 @@ class HorrorAudioEngine {
     });
   }
 
+  playPhysicalKeyClick() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    // Mechanical switch bottom-out clack + relay latch snap
+    const bufLen = Math.floor(this.ctx.sampleRate * 0.065);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.008));
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(1600, now);
+    hp.Q.setValueAtTime(2.4, now);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.45, now);
+
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+
+    const tone = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(660, now + 0.03);
+    tone.frequency.exponentialRampToValueAtTime(990, now + 0.12);
+    tGain.gain.setValueAtTime(0.16, now + 0.03);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    tone.connect(tGain);
+    tGain.connect(this.masterGain);
+    tone.start(now + 0.03);
+    tone.stop(now + 0.26);
+  }
+
   setCadence(cadence) {
     this.currentCadence = cadence;
   }

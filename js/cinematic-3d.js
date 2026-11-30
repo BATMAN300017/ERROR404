@@ -162,8 +162,9 @@ class LastLighthouseCinematic {
     this.escapeMobileTapBtn = document.getElementById('escapeMobileTapBtn');
     this.gameOverOverlay = document.getElementById('gameOverOverlay');
     this.restartFilmBtn = document.getElementById('restartFilmBtn');
-    this.cctvExitOverlay = document.getElementById('cctvExitOverlay');
-    this.cctvExitLink = document.getElementById('cctvExitLink');
+    this.openingGateOverlay = document.getElementById('openingGateOverlay');
+    this.enterLighthouseBtn = document.getElementById('enterLighthouseBtn');
+    this.cctvEscapeKeyBtn = document.getElementById('cctvEscapeKeyBtn');
     this.cinematicLoader = document.getElementById('cinematicLoader');
     this.loaderFill = document.getElementById('loaderFill');
     this.webglFallback = document.getElementById('webglFallback');
@@ -230,6 +231,8 @@ class LastLighthouseCinematic {
     this.compassNeedle = null;
 
     // Runtime state
+    this.hasEnteredLighthouse = false;
+    this.escapeKeyNavigating = false;
     this.isLimping = false;
     this.limpCycle = 0;
     this.jumpScareTriggered = false;
@@ -389,19 +392,47 @@ class LastLighthouseCinematic {
       });
     }
 
-    // Allow direct mouse click / hover directly on Floor V Hero CRT monitor once exit unlocks
+    if (this.enterLighthouseBtn) {
+      this.enterLighthouseBtn.addEventListener('click', () => {
+        this.startHorrorExperience();
+      });
+    }
+
+    // Accessible screen-projected hitbox + direct 3D raycast interaction ONLY for the physical ESCAPE key on the desk keyboard
+    if (this.cctvEscapeKeyBtn) {
+      this.cctvEscapeKeyBtn.addEventListener('mouseenter', () => {
+        this.cctvStation?.setEscapeKeyHighlight(true);
+      });
+      this.cctvEscapeKeyBtn.addEventListener('mouseleave', () => {
+        this.cctvStation?.setEscapeKeyHighlight(false);
+      });
+      this.cctvEscapeKeyBtn.addEventListener('focus', () => {
+        this.cctvStation?.setEscapeKeyHighlight(true);
+      });
+      this.cctvEscapeKeyBtn.addEventListener('blur', () => {
+        this.cctvStation?.setEscapeKeyHighlight(false);
+      });
+      this.cctvEscapeKeyBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.triggerPhysicalEscapeKey();
+      });
+    }
+
     if (this.canvas) {
-      const checkHeroMonitorHit = (clientX, clientY) => {
-        if (!this.cctvStation || !this.cctvStation.exitUnlocked || !this.cctvStation.heroScreenMesh) return false;
+      const checkEscapeKeyHit = (clientX, clientY) => {
+        if (!this.hasEnteredLighthouse || this.currentSceneIndex !== 11) return false;
+        if (!this.cctvStation || !this.cctvStation.exitUnlocked || !this.cctvStation.escapeKeyMesh) return false;
         const rect = this.canvas.getBoundingClientRect();
         this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-        return this.raycaster.intersectObject(this.cctvStation.heroScreenMesh, false).length > 0;
+        return this.raycaster.intersectObject(this.cctvStation.escapeKeyMesh, false).length > 0;
       };
 
       this.canvas.addEventListener('pointermove', (e) => {
-        if (this.currentSceneIndex === 11 && checkHeroMonitorHit(e.clientX, e.clientY)) {
+        const hit = checkEscapeKeyHit(e.clientX, e.clientY);
+        this.cctvStation?.setEscapeKeyHighlight(hit);
+        if (hit) {
           this.canvas.style.cursor = 'pointer';
         } else if (this.canvas.style.cursor) {
           this.canvas.style.cursor = '';
@@ -409,20 +440,88 @@ class LastLighthouseCinematic {
       });
 
       this.canvas.addEventListener('click', (e) => {
-        if (this.currentSceneIndex === 11 && checkHeroMonitorHit(e.clientX, e.clientY)) {
-          window.location.assign('/books/');
+        if (checkEscapeKeyHit(e.clientX, e.clientY)) {
+          this.triggerPhysicalEscapeKey();
         }
       });
     }
 
     this.hideLoader();
 
-    // Start Film from Scene 1
-    this.currentSceneIndex = 1;
-    this.onSceneTransition(1);
+    // Open eyelids over moonlit ocean behind the arrival choice gate without auto-starting horror story
+    if (this.eyelidTop && this.eyelidBottom) {
+      this.eyelidTop.style.transform = 'translateY(-100%)';
+      this.eyelidBottom.style.transform = 'translateY(100%)';
+    }
+    this.camera.position.set(0, getIslandElevation(0, 16.0) + 1.85, 16.0);
+    this.camera.lookAt(18, 6.0, -140.0);
 
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
+  }
+
+  startHorrorExperience() {
+    if (this.hasEnteredLighthouse) return;
+    this.hasEnteredLighthouse = true;
+
+    if (this.openingGateOverlay) {
+      this.openingGateOverlay.classList.remove('is-active');
+      this.openingGateOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if (this.enterLighthouseBtn && typeof this.enterLighthouseBtn.blur === 'function') {
+      this.enterLighthouseBtn.blur();
+    }
+    if (this.eyelidTop && this.eyelidBottom) {
+      this.eyelidTop.style.transform = 'translateY(0%)';
+      this.eyelidBottom.style.transform = 'translateY(0%)';
+    }
+
+    this.resetWorldState();
+    this.elapsedTime = 0;
+    this.currentSceneIndex = 1;
+    this.onSceneTransition(1);
+  }
+
+  triggerPhysicalEscapeKey() {
+    if (this.escapeKeyNavigating) return;
+    this.escapeKeyNavigating = true;
+    this.cctvStation?.pressEscapeKey();
+    window.HorrorAudio?.playPhysicalKeyClick();
+    // Brief mechanical key-press downward animation before same-tab redirect to /books/
+    setTimeout(() => {
+      window.location.assign('/books/');
+    }, 170);
+  }
+
+  updateEscapeKeyHitbox() {
+    if (!this.cctvEscapeKeyBtn) return;
+    const canInteract = (
+      this.hasEnteredLighthouse &&
+      this.currentSceneIndex === 11 &&
+      this.cctvStation &&
+      this.cctvStation.exitUnlocked
+    );
+    if (!canInteract) {
+      if (!this.cctvEscapeKeyBtn.hidden) {
+        this.cctvEscapeKeyBtn.hidden = true;
+        this.cctvEscapeKeyBtn.tabIndex = -1;
+      }
+      return;
+    }
+
+    const b = this.cctvStation.getEscapeKeyScreenBounds(this.camera, window.innerWidth, window.innerHeight);
+    if (!b.visible) {
+      this.cctvEscapeKeyBtn.hidden = true;
+      this.cctvEscapeKeyBtn.tabIndex = -1;
+      return;
+    }
+
+    this.cctvEscapeKeyBtn.hidden = false;
+    this.cctvEscapeKeyBtn.tabIndex = 0;
+    this.cctvEscapeKeyBtn.style.left = `${b.left.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.top = `${b.top.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.width = `${b.width.toFixed(1)}px`;
+    this.cctvEscapeKeyBtn.style.height = `${b.height.toFixed(1)}px`;
   }
 
   /**
@@ -1858,6 +1957,15 @@ class LastLighthouseCinematic {
   }
 
   updateCinematicTimeline(dt) {
+    // Pause horror story completely behind the arrival screen until visitor chooses ENTER THE LIGHTHOUSE
+    if (!this.hasEnteredLighthouse) {
+      const tIdle = this.clock.elapsedTime;
+      const gY = getIslandElevation(0, 16.0);
+      this.camera.position.set(Math.sin(tIdle * 0.18) * 0.45, gY + 1.85, 16.0);
+      this.camera.lookAt(18 + Math.sin(tIdle * 0.12) * 4.0, 6.5, -140.0);
+      return;
+    }
+
     // Pause timeline clock on the 3.0s timed [ SPACE ] escape prompt, or run the caught jump-scare sequence
     if (this.escapeState === 'awaiting_input') {
       const elapsedMs = performance.now() - this.escapeStartClock;
@@ -2143,16 +2251,13 @@ class LastLighthouseCinematic {
         if (beat === 1 && !this.exitSignalTriggered) {
           this.exitSignalTriggered = true;
           window.HorrorAudio?.playExitSignalChime();
-          this.setSubtitles('MONITOR 09 · ROUTE OVERRIDE', '"AN EXIT HAS BEEN FOUND."');
-          if (this.cctvExitOverlay) {
-            this.cctvExitOverlay.classList.add('is-active');
-            this.cctvExitOverlay.setAttribute('aria-hidden', 'false');
+          if (this.subtitlesEl) {
+            this.subtitlesEl.style.transition = 'opacity 0.28s ease';
+            this.subtitlesEl.classList.remove('is-active');
           }
-          if (this.cctvExitLink) {
-            this.cctvExitLink.tabIndex = 0;
-          }
-        } else if (beat === 2) {
-          this.setSubtitles('AN EXIT HAS BEEN FOUND.', '"YOU CAN LEAVE THIS PLACE." — Or stay to watch the end.');
+        } else if (beat === 2 && this.subtitlesEl) {
+          this.subtitlesEl.style.transition = 'opacity 0.28s ease';
+          this.subtitlesEl.classList.remove('is-active');
         }
       }
     }
@@ -2453,19 +2558,20 @@ class LastLighthouseCinematic {
       }
 
       case 11: {
-        // Floor V Lantern Dome & Abandoned CCTV Surveillance Control Room
-        const stand = smoothstep(0, 0.32, p);
-        const pushMonitor = smoothstep(0.28, 0.72, p);
+        // Floor V Lantern Dome & Abandoned CCTV Control Room framing both Monitor wall and desk keyboard ESCAPE key
+        const stand = smoothstep(0, 0.30, p);
+        const pushMonitor = smoothstep(0.24, 0.62, p);
         pos.set(
           LH_X,
-          LH_Y + THREE.MathUtils.lerp(45.6, 47.12, stand),
-          THREE.MathUtils.lerp(LH_Z + 1.85, LH_Z - 0.55, pushMonitor)
+          LH_Y + THREE.MathUtils.lerp(45.8, 47.46, stand),
+          THREE.MathUtils.lerp(LH_Z + 1.85, LH_Z - 0.85, pushMonitor)
         );
-        // Glance up at spinning Fresnel lens dome, sweep across flickering CRT bank, then lock onto Monitor 09
-        const glanceLens = Math.sin(Math.min(1, p * 2.5) * Math.PI) * 3.4;
-        const crtPanX = Math.sin(smoothstep(0.18, 0.52, p) * Math.PI * 1.35) * 1.15;
-        look.set(LH_X + crtPanX, LH_Y + 47.18 + glanceLens, LH_Z - 3.25);
-        targetFov = THREE.MathUtils.lerp(56, 43, smoothstep(0.32, 0.68, p));
+        // Glance up at Fresnel prism early, sweep CRT screens, then frame Monitor 09 + physical desk keyboard below it
+        const glanceLens = Math.sin(Math.min(1, p * 2.6) * Math.PI) * 3.1;
+        const crtPanX = Math.sin(smoothstep(0.16, 0.42, p) * Math.PI * 1.15) * 0.75;
+        const lookY = LH_Y + THREE.MathUtils.lerp(47.22, 46.84, smoothstep(0.32, 0.55, p)) + glanceLens;
+        look.set(LH_X + crtPanX, lookY, LH_Z - 2.85);
+        targetFov = THREE.MathUtils.lerp(56, 54, smoothstep(0.30, 0.62, p));
         this.shaderUniforms.uGlitch.value = p < 0.40 ? 0.08 : 0;
         break;
       }
@@ -2475,10 +2581,10 @@ class LastLighthouseCinematic {
         pos.set(
           LH_X,
           LH_Y + 47.0,
-          THREE.MathUtils.lerp(LH_Z - 0.55, LH_Z + 14.0, ease)
+          THREE.MathUtils.lerp(LH_Z - 0.85, LH_Z + 14.0, ease)
         );
         look.set(LH_X, LH_Y + 46.9, LH_Z - 3.5);
-        targetFov = THREE.MathUtils.lerp(43, 56, ease);
+        targetFov = THREE.MathUtils.lerp(54, 56, ease);
 
         this.voidProgress = p;
         this.shaderUniforms.uVoidFactor.value = smoothstep(0.05, 0.55, p);
@@ -2486,11 +2592,6 @@ class LastLighthouseCinematic {
 
         if (this.scene.fog) {
           this.scene.fog.density = THREE.MathUtils.lerp(0.0085, 0.0004, smoothstep(0, 0.4, p));
-        }
-        if (p > 0.45 && this.cctvExitOverlay) {
-          this.cctvExitOverlay.classList.remove('is-active');
-          this.cctvExitOverlay.setAttribute('aria-hidden', 'true');
-          if (this.cctvExitLink) this.cctvExitLink.tabIndex = -1;
         }
         if (p > 0.2 && this.glitchOverlay) this.glitchOverlay.classList.add('is-active');
         if (p > 0.52 && this.voidEnding) this.voidEnding.classList.add('is-active');
@@ -2573,11 +2674,11 @@ class LastLighthouseCinematic {
       this.gameOverOverlay.classList.remove('is-active');
       this.gameOverOverlay.setAttribute('aria-hidden', 'true');
     }
-    if (this.cctvExitOverlay) {
-      this.cctvExitOverlay.classList.remove('is-active');
-      this.cctvExitOverlay.setAttribute('aria-hidden', 'true');
+    if (this.cctvEscapeKeyBtn) {
+      this.cctvEscapeKeyBtn.hidden = true;
+      this.cctvEscapeKeyBtn.tabIndex = -1;
     }
-    if (this.cctvExitLink) this.cctvExitLink.tabIndex = -1;
+    this.escapeKeyNavigating = false;
     if (this.canvas) this.canvas.style.cursor = '';
     if (this.cctvStation) this.cctvStation.reset();
     if (this.glitchOverlay) this.glitchOverlay.classList.remove('is-active');
@@ -2708,6 +2809,9 @@ class LastLighthouseCinematic {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+
+    // Keep accessible hitbox projected over the physical 3D ESCAPE key in Scene 11
+    this.updateEscapeKeyHitbox();
   }
 
   onResize() {

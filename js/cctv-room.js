@@ -35,6 +35,14 @@ export class CCTVRoomStation {
     this.monitors = [];
     this.heroMonitor = null;
     this.heroScreenMesh = null;
+    this.escapeKeyGroup = null;
+    this.escapeKeyMesh = null;
+    this.escapeKeyCapMat = null;
+    this.escapeKeyGlowLight = null;
+    this.escapeKeyBaseY = 0.026;
+    this.escapeKeyPressAmount = 0;
+    this.escapeKeyTargetPress = 0;
+    this.escapeKeyHighlighted = false;
     this.exitUnlocked = false;
     this.exitPhase = 0; // 0 = static, 1 = "AN EXIT HAS BEEN FOUND.", 2 = + "YOU CAN LEAVE THIS PLACE."
     this.customHeroLines = null;
@@ -45,6 +53,7 @@ export class CCTVRoomStation {
 
     this.buildStationArchitecture();
     this.buildMonitorWall();
+    this.buildSurveillanceKeyboard();
     this.parent.add(this.group);
   }
 
@@ -78,7 +87,7 @@ export class CCTVRoomStation {
     // 1. Curved Worn Surveillance Control Desk sitting on Lantern Floor (y = 45.35)
     const deskY = 46.18;
     const deskSegments = [
-      { x: 0.0, z: -3.28, w: 3.1, d: 1.25, ry: 0.0 },
+      { x: 0.0, z: -3.14, w: 3.1, d: 1.56, ry: 0.0 },
       { x: -2.28, z: -2.65, w: 2.15, d: 1.15, ry: 0.34 },
       { x: 2.28, z: -2.65, w: 2.15, d: 1.15, ry: -0.34 }
     ];
@@ -112,31 +121,35 @@ export class CCTVRoomStation {
       }
     });
 
-    // 3. Dusty Analog Control Deck Box + Switcher Bank + Toggle Switches on Desktop Center-Left
-    const switcherChassis = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 0.62), this.casingMat);
-    switcherChassis.position.set(-0.9, deskY + 0.16, -2.95);
-    switcherChassis.rotation.x = 0.22;
+    // 3. Dusty Analog Control Deck Box + Switcher Bank + Toggle Switches flanking center keyboard space
+    const switcherChassis = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.56), this.casingMat);
+    switcherChassis.position.set(-1.14, deskY + 0.15, -2.86);
+    switcherChassis.rotation.set(0.22, 0.18, 0);
     this.group.add(switcherChassis);
 
-    const exitDeckBox = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.19, 0.56), this.casingMat);
-    exitDeckBox.position.set(0.32, deskY + 0.14, -2.88);
-    exitDeckBox.rotation.x = 0.18;
+    const exitDeckBox = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.18, 0.52), this.casingMat);
+    exitDeckBox.position.set(1.12, deskY + 0.14, -2.86);
+    exitDeckBox.rotation.set(0.18, -0.18, 0);
     this.group.add(exitDeckBox);
 
     // Physical row of corroded brass toggle switches + rotary knobs
-    for (let s = 0; s < 8; s++) {
-      const tog = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.06, 6), this.brassMat);
-      tog.position.set(-1.38 + s * 0.14, deskY + 0.29, -2.84);
+    for (let s = 0; s < 6; s++) {
+      const swGroup = new THREE.Group();
+      swGroup.position.set(-1.14, deskY + 0.27, -2.86);
+      swGroup.rotation.y = 0.18;
+      const tog = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.055, 6), this.brassMat);
+      tog.position.set(-0.32 + s * 0.125, 0, 0.08);
       tog.rotation.x = (s % 2 === 0 ? 0.35 : -0.35);
-      this.group.add(tog);
+      swGroup.add(tog);
 
-      const ledColor = s === 5 ? 0x38bdf8 : (s % 3 === 0 ? 0xcc3322 : 0xd98a2b);
+      const ledColor = s === 4 ? 0x38bdf8 : (s % 3 === 0 ? 0xcc3322 : 0xd98a2b);
       const led = new THREE.Mesh(
-        new THREE.SphereGeometry(0.016, 6, 6),
+        new THREE.SphereGeometry(0.015, 6, 6),
         new THREE.MeshBasicMaterial({ color: ledColor, fog: false })
       );
-      led.position.set(-1.38 + s * 0.14, deskY + 0.28, -2.96);
-      this.group.add(led);
+      led.position.set(-0.32 + s * 0.125, 0.01, -0.04);
+      swGroup.add(led);
+      this.group.add(swGroup);
       this.statusLeds.push({ mesh: led, baseColor: ledColor, phase: s * 1.1 });
     }
 
@@ -146,14 +159,14 @@ export class CCTVRoomStation {
     vcr.rotation.y = -0.34;
     this.group.add(vcr);
 
-    // 4. Coiled & Hanging Black Surveillance Cables crisscrossing overhead and under console
+    // 4. Coiled & Hanging Black Surveillance Cables routed cleanly behind monitor rack and under desk
     const cableCurves = [
-      [new THREE.Vector3(-2.6, 47.4, -3.1), new THREE.Vector3(-1.9, 46.05, -2.75), new THREE.Vector3(-1.2, 46.28, -3.25)],
-      [new THREE.Vector3(-1.1, 48.2, -3.55), new THREE.Vector3(-0.6, 46.15, -3.15), new THREE.Vector3(0.0, 46.25, -3.45)],
-      [new THREE.Vector3(0.2, 47.9, -3.62), new THREE.Vector3(0.85, 45.95, -2.88), new THREE.Vector3(1.5, 46.3, -3.2)],
-      [new THREE.Vector3(1.6, 47.7, -3.45), new THREE.Vector3(2.2, 45.85, -2.45), new THREE.Vector3(2.55, 46.25, -2.7)],
-      [new THREE.Vector3(-2.4, 48.7, -2.95), new THREE.Vector3(-1.2, 49.05, -3.52), new THREE.Vector3(0.1, 48.85, -3.65)],
-      [new THREE.Vector3(0.1, 48.85, -3.65), new THREE.Vector3(1.3, 49.1, -3.42), new THREE.Vector3(2.5, 48.25, -2.9)]
+      [new THREE.Vector3(-2.6, 47.4, -3.35), new THREE.Vector3(-1.9, 46.05, -3.15), new THREE.Vector3(-1.2, 46.28, -3.55)],
+      [new THREE.Vector3(-1.1, 48.2, -3.65), new THREE.Vector3(-0.6, 46.15, -3.52), new THREE.Vector3(0.0, 46.25, -3.62)],
+      [new THREE.Vector3(0.2, 47.9, -3.66), new THREE.Vector3(0.85, 46.15, -3.52), new THREE.Vector3(1.5, 46.3, -3.55)],
+      [new THREE.Vector3(1.6, 47.7, -3.55), new THREE.Vector3(2.2, 45.95, -2.85), new THREE.Vector3(2.55, 46.25, -3.1)],
+      [new THREE.Vector3(-2.4, 48.7, -3.15), new THREE.Vector3(-1.2, 49.05, -3.62), new THREE.Vector3(0.1, 48.85, -3.68)],
+      [new THREE.Vector3(0.1, 48.85, -3.68), new THREE.Vector3(1.3, 49.1, -3.55), new THREE.Vector3(2.5, 48.25, -3.15)]
     ];
     cableCurves.forEach((pts) => {
       const curve = new THREE.CatmullRomCurve3(pts);
@@ -332,6 +345,365 @@ export class CCTVRoomStation {
     });
   }
 
+  createEscapeKeyCapTextures() {
+    const w = 512;
+    const h = 320;
+
+    // Color map: dark weathered slate-cobalt translucent keycap with scratches, worn patina & crisp ESCAPE label
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#0a1420';
+    ctx.fillRect(0, 0, w, h);
+
+    // Worn grime border & finger-rubbed center patina
+    const vignette = ctx.createRadialGradient(w * 0.5, h * 0.5, 36, w * 0.5, h * 0.5, 290);
+    vignette.addColorStop(0, '#10263c');
+    vignette.addColorStop(0.72, '#081524');
+    vignette.addColorStop(1, '#040b12');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, w, h);
+
+    // Fine surface scratches & chipped corner scuffs
+    ctx.strokeStyle = 'rgba(130, 175, 210, 0.28)';
+    for (let i = 0; i < 42; i++) {
+      ctx.lineWidth = 1 + (i % 2);
+      const sx = (Math.sin(i * 19.7) * 0.5 + 0.5) * w;
+      const sy = (Math.cos(i * 31.3) * 0.5 + 0.5) * h;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.sin(i * 7.1) * 34, sy + Math.cos(i * 11.3) * 24);
+      ctx.stroke();
+    }
+
+    // Chipped corner edge wear
+    ctx.fillStyle = '#1b222a';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(44, 0); ctx.lineTo(0, 38); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(w, h); ctx.lineTo(w - 38, h); ctx.lineTo(w, h - 32); ctx.closePath(); ctx.fill();
+
+    // Inset etched border & bold crisp ESCAPE legend
+    ctx.strokeStyle = '#1e90d6';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(22, 22, w - 44, h - 44);
+
+    ctx.fillStyle = '#9ee2ff';
+    ctx.font = 'bold 90px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ESCAPE', w * 0.5, h * 0.52);
+
+    // Emissive map: pure black key body with ONLY sharp glowing electric-blue ESCAPE letters, rim & stress crack
+    const e = document.createElement('canvas');
+    e.width = w;
+    e.height = h;
+    const eCtx = e.getContext('2d');
+    eCtx.fillStyle = '#000000';
+    eCtx.fillRect(0, 0, w, h);
+    eCtx.strokeStyle = '#0ea5e9';
+    eCtx.lineWidth = 4;
+    eCtx.strokeRect(22, 22, w - 44, h - 44);
+    eCtx.fillStyle = '#38bdf8';
+    eCtx.shadowColor = '#0ea5e9';
+    eCtx.shadowBlur = 4;
+    eCtx.font = 'bold 90px "JetBrains Mono", monospace';
+    eCtx.textAlign = 'center';
+    eCtx.textBaseline = 'middle';
+    eCtx.fillText('ESCAPE', w * 0.5, h * 0.52);
+
+    // Hairline stress crack across top-right corner leaking blue LED glow
+    eCtx.lineWidth = 2.5;
+    eCtx.beginPath();
+    eCtx.moveTo(w - 86, 20);
+    eCtx.lineTo(w - 64, 58);
+    eCtx.lineTo(w - 72, 92);
+    eCtx.stroke();
+    eCtx.shadowBlur = 0;
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.colorSpace = THREE.SRGBColorSpace;
+    const emTex = new THREE.CanvasTexture(e);
+    emTex.colorSpace = THREE.SRGBColorSpace;
+    return { mapTex, emTex };
+  }
+
+  createKeyboardShellTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#47453e';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Dust, yellow patina & oil smudge patches across 1980s shell
+    for (let i = 0; i < 160; i++) {
+      const x = ((Math.sin(i * 17.3) * 0.5 + 0.5)) * 512;
+      const y = ((Math.cos(i * 29.1) * 0.5 + 0.5)) * 256;
+      const r = 10 + (i % 26);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(28, 25, 20, 0.22)' : 'rgba(95, 90, 76, 0.14)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Scratched serial plate top right
+    ctx.fillStyle = '#1e2329';
+    ctx.fillRect(365, 16, 126, 24);
+    ctx.fillStyle = '#9aa8b8';
+    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('MOD-88B // CCTV', 428, 32);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  buildSurveillanceKeyboard() {
+    // Old worn mechanical keyboard resting squarely on center control desk in front of Monitor 09
+    this.keyboardGroup = new THREE.Group();
+    this.keyboardGroup.position.set(0.0, 46.265, -2.52);
+    this.keyboardGroup.rotation.set(0.24, -0.035, 0.0);
+
+    const shellMat = new THREE.MeshStandardMaterial({
+      map: this.createKeyboardShellTexture(),
+      roughness: 0.90,
+      metalness: 0.05,
+      envMapIntensity: 0.12
+    });
+    const trayMat = new THREE.MeshStandardMaterial({
+      color: 0x101317,
+      roughness: 0.88,
+      metalness: 0.15
+    });
+    const keyAlphaMat = new THREE.MeshStandardMaterial({
+      color: 0x545147,
+      roughness: 0.86,
+      metalness: 0.02,
+      envMapIntensity: 0.12
+    });
+    const keyModMat = new THREE.MeshStandardMaterial({
+      color: 0x2e3338,
+      roughness: 0.84,
+      metalness: 0.04,
+      envMapIntensity: 0.12
+    });
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x1e252d,
+      roughness: 0.65,
+      metalness: 0.55,
+      envMapIntensity: 0.22
+    });
+
+    // Main keyboard housing + recessed keywell
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.046, 0.44), shellMat);
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    this.keyboardGroup.add(chassis);
+
+    const keywell = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.012, 0.34), trayMat);
+    keywell.position.set(0, 0.021, 0.02);
+    this.keyboardGroup.add(keywell);
+
+    // Coiled black DIN keyboard cable emerging from top back edge
+    const kbCablePts = [
+      new THREE.Vector3(-0.32, 0.01, -0.22),
+      new THREE.Vector3(-0.36, -0.01, -0.34),
+      new THREE.Vector3(-0.22, -0.015, -0.46),
+      new THREE.Vector3(-0.08, 0.02, -0.58)
+    ];
+    const kbCable = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(kbCablePts), 14, 0.014, 6, false),
+      trayMat
+    );
+    this.keyboardGroup.add(kbCable);
+
+    // 5 rows of old mismatched taupe/charcoal mechanical keys (skipping top-left Esc cutout bay!)
+    const keyRows = [
+      { z: -0.105, keys: [
+        { x: -0.24, w: 0.056, mod: true }, { x: -0.17, w: 0.056 }, { x: -0.10, w: 0.056 },
+        { x: -0.03, w: 0.056 }, { x: 0.04, w: 0.056 }, { x: 0.11, w: 0.056 },
+        { x: 0.18, w: 0.056 }, { x: 0.25, w: 0.056 }, { x: 0.32, w: 0.056 },
+        { x: 0.40, w: 0.072, mod: true }
+      ]},
+      { z: -0.040, keys: [
+        { x: -0.43, w: 0.068, mod: true }, { x: -0.35, w: 0.056 }, { x: -0.28, w: 0.056 },
+        { x: -0.21, w: 0.056 }, { x: -0.14, w: 0.056 }, { x: -0.07, w: 0.056 },
+        { x: 0.00, w: 0.056 }, { x: 0.07, w: 0.056 }, { x: 0.14, w: 0.056 },
+        { x: 0.21, w: 0.056 }, { x: 0.28, w: 0.056 }, { x: 0.35, w: 0.056 },
+        { x: 0.425, w: 0.076, mod: true }
+      ]},
+      { z: 0.024, keys: [
+        { x: -0.42, w: 0.084, mod: true }, { x: -0.33, w: 0.056 }, { x: -0.26, w: 0.056 },
+        { x: -0.19, w: 0.056 }, { x: -0.12, w: 0.056 }, { x: -0.05, w: 0.056 },
+        { x: 0.02, w: 0.056 }, { x: 0.09, w: 0.056 }, { x: 0.16, w: 0.056 },
+        { x: 0.23, w: 0.056 }, { x: 0.30, w: 0.056 }, { x: 0.40, w: 0.115, mod: true }
+      ]},
+      { z: 0.088, keys: [
+        { x: -0.41, w: 0.10, mod: true }, { x: -0.31, w: 0.056 }, { x: -0.24, w: 0.056 },
+        { x: -0.17, w: 0.056 }, { x: -0.10, w: 0.056 }, { x: -0.03, w: 0.056 },
+        { x: 0.04, w: 0.056 }, { x: 0.11, w: 0.056 }, { x: 0.18, w: 0.056 },
+        { x: 0.25, w: 0.056 }, { x: 0.38, w: 0.15, mod: true }
+      ]},
+      { z: 0.152, keys: [
+        { x: -0.42, w: 0.08, mod: true }, { x: -0.32, w: 0.07, mod: true },
+        { x: -0.04, w: 0.42 }, // Worn long spacebar
+        { x: 0.24, w: 0.07, mod: true }, { x: 0.34, w: 0.08, mod: true }, { x: 0.43, w: 0.06, mod: true }
+      ]}
+    ];
+
+    keyRows.forEach((row, rIdx) => {
+      row.keys.forEach((k, kIdx) => {
+        const keyGeo = new THREE.BoxGeometry(k.w, 0.022, 0.052);
+        const mesh = new THREE.Mesh(keyGeo, k.mod ? keyModMat : keyAlphaMat);
+        const slightWobble = Math.sin(rIdx * 11 + kIdx * 7) * 0.0018;
+        mesh.position.set(k.x, 0.036 + slightWobble, row.z);
+        mesh.rotation.z = Math.sin(kIdx * 5 + rIdx) * 0.012;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        this.keyboardGroup.add(mesh);
+      });
+    });
+
+    // ── HAND-MODIFIED ESCAPE KEY ASSEMBLY (Upper-Left Cutout Socket)
+    // Manually jury-rigged by someone trapped before you: mismatched steel flange, corner screws, spliced blue wire, taller beveled glowing ESCAPE keycap
+    const escBay = new THREE.Group();
+    escBay.position.set(-0.39, 0.024, -0.112);
+    escBay.rotation.set(0.0, 0.042, -0.022); // imperfect alignment relative to factory grid!
+
+    // Dark oxidized bolted mounting collar screwed into enlarged keyhole
+    const flange = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.012, 0.118), plateMat);
+    escBay.add(flange);
+
+    // 4 tiny visible mounting screws securing the modified ESCAPE bracket (slightly crooked)
+    [
+      [-0.082, -0.045, 0.006],
+      [0.082, -0.045, 0.004],
+      [-0.082, 0.045, 0.005],
+      [0.082, 0.045, 0.009] // top-right screw sits noticeably proud
+    ].forEach(([sx, sz, sy]) => {
+      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.01, 8), this.brassMat);
+      screw.position.set(sx, sy, sz);
+      escBay.add(screw);
+    });
+
+    // Spliced exposed electric-blue bypass wire running out under the collar to Monitor 09's trunk cable
+    const bypassWireMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: new THREE.Color(0x0284c7),
+      emissiveIntensity: 0.45,
+      roughness: 0.48
+    });
+    const spliceCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.04, 0.004, -0.048),
+      new THREE.Vector3(0.08, 0.014, -0.115),
+      new THREE.Vector3(0.16, 0.002, -0.22),
+      new THREE.Vector3(0.32, 0.018, -0.45)
+    ]);
+    const spliceWire = new THREE.Mesh(new THREE.TubeGeometry(spliceCurve, 12, 0.007, 6, false), bypassWireMat);
+    escBay.add(spliceWire);
+
+    // Movable Physical ESCAPE Keycap Group (animates straight downward on click)
+    this.escapeKeyGroup = new THREE.Group();
+    this.escapeKeyGroup.position.set(0, this.escapeKeyBaseY, 0);
+
+    // Switch plunger stem beneath cap
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.024, 0.075), trayMat);
+    stem.position.y = -0.012;
+    this.escapeKeyGroup.add(stem);
+
+    // Mismatched worn cobalt keycap body + illuminated engraved top face
+    const { mapTex, emTex } = this.createEscapeKeyCapTextures();
+    const keySideMat = new THREE.MeshStandardMaterial({
+      color: 0x091b2e,
+      emissive: new THREE.Color(0x0284c7),
+      emissiveIntensity: 0.45,
+      roughness: 0.58,
+      metalness: 0.14
+    });
+    this.escapeKeyCapMat = new THREE.MeshStandardMaterial({
+      map: mapTex,
+      emissiveMap: emTex,
+      emissive: new THREE.Color(0x38bdf8),
+      emissiveIntensity: 1.55,
+      roughness: 0.46,
+      metalness: 0.08
+    });
+
+    // Multi-material BoxGeometry: top face (index 2 = +Y) gets the readable ESCAPE engraved texture!
+    const capMaterials = [
+      keySideMat, keySideMat,
+      this.escapeKeyCapMat,
+      keySideMat, keySideMat, keySideMat
+    ];
+    this.escapeKeyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.162, 0.036, 0.092), capMaterials);
+    this.escapeKeyMesh.castShadow = true;
+    this.escapeKeyGroup.add(this.escapeKeyMesh);
+
+    // Real electric-blue PointLight floating just above the modified ESCAPE key -> spills blue glow across adjacent keys & desk!
+    this.escapeKeyGlowLight = new THREE.PointLight(0x38bdf8, 1.35, 1.45, 1.75);
+    this.escapeKeyGlowLight.position.set(0, 0.095, 0.01);
+    this.escapeKeyGroup.add(this.escapeKeyGlowLight);
+
+    escBay.add(this.escapeKeyGroup);
+    this.keyboardGroup.add(escBay);
+    this.group.add(this.keyboardGroup);
+  }
+
+  pressEscapeKey() {
+    this.escapeKeyTargetPress = 1.0;
+  }
+
+  setEscapeKeyHighlight(active) {
+    this.escapeKeyHighlighted = !!active;
+  }
+
+  getEscapeKeyScreenBounds(camera, viewW, viewH) {
+    if (!this.escapeKeyMesh || !camera || viewW <= 0 || viewH <= 0) {
+      return { visible: false, left: 0, top: 0, width: 0, height: 0 };
+    }
+    this.escapeKeyMesh.updateWorldMatrix(true, false);
+    const box = new THREE.Box3().setFromObject(this.escapeKeyMesh);
+    box.expandByScalar(0.015);
+    const pts = [
+      new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+      new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+      new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+      new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+      new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+      new THREE.Vector3(box.max.x, box.max.y, box.max.z)
+    ];
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    let inFront = 0;
+    pts.forEach((p) => {
+      p.project(camera);
+      if (p.z > -1 && p.z < 1) inFront++;
+      const sx = (p.x * 0.5 + 0.5) * viewW;
+      const sy = (-p.y * 0.5 + 0.5) * viewH;
+      minX = Math.min(minX, sx);
+      maxX = Math.max(maxX, sx);
+      minY = Math.min(minY, sy);
+      maxY = Math.max(maxY, sy);
+    });
+
+    if (inFront === 0 || maxX < 0 || minX > viewW || maxY < 0 || minY > viewH) {
+      return { visible: false, left: 0, top: 0, width: 0, height: 0 };
+    }
+
+    const left = Math.max(0, minX);
+    const top = Math.max(0, minY);
+    const width = Math.max(36, Math.min(viewW, maxX) - left);
+    const height = Math.max(28, Math.min(viewH, maxY) - top);
+    return { visible: true, left, top, width, height };
+  }
+
   setHeroExitState(phase) {
     this.exitPhase = phase;
     this.exitUnlocked = phase >= 1;
@@ -356,6 +728,12 @@ export class CCTVRoomStation {
     this.exitUnlocked = false;
     this.exitPhase = 0;
     this.customHeroLines = null;
+    this.escapeKeyPressAmount = 0;
+    this.escapeKeyTargetPress = 0;
+    this.escapeKeyHighlighted = false;
+    if (this.escapeKeyGroup) {
+      this.escapeKeyGroup.position.y = this.escapeKeyBaseY;
+    }
     this.monitors.forEach((m) => {
       m.signalLostUntil = 0;
       m.nextSignalDrop = 3.5 + Math.random() * 8.0;
@@ -691,18 +1069,12 @@ export class CCTVRoomStation {
 
           if (this.exitPhase >= 2) {
             ctx.fillStyle = '#bae6fd';
-            ctx.font = '20px "JetBrains Mono", monospace';
-            ctx.fillText('YOU CAN LEAVE THIS PLACE.', w * 0.5, h * 0.56);
+            ctx.font = '21px "JetBrains Mono", monospace';
+            ctx.fillText('YOU CAN LEAVE THIS PLACE.', w * 0.5, h * 0.57);
 
-            // Exit button graphic rendered on CRT face itself
-            ctx.fillStyle = 'rgba(14, 165, 233, 0.26)';
-            ctx.fillRect(w * 0.12, h * 0.68, w * 0.76, 56);
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(w * 0.12, h * 0.68, w * 0.76, 56);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 17px "JetBrains Mono", monospace';
-            ctx.fillText('RETURN TO THE OUTSIDE WORLD ->', w * 0.5, h * 0.68 + 34);
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.78)';
+            ctx.font = '14px "JetBrains Mono", monospace';
+            ctx.fillText('[ KEYBOARD OVERRIDE ACTIVE · PRESS ESCAPE KEY ON DESK ]', w * 0.5, h * 0.74);
           }
 
           ctx.shadowBlur = 0;
@@ -726,6 +1098,18 @@ export class CCTVRoomStation {
       const hum = Math.sin(time * 18.0) * 0.12 + Math.sin(time * 7.3) * 0.18;
       this.crtFillLights[0].intensity = 3.1 + hum;
       this.crtFillLights[1].intensity = 3.1 - hum;
+    }
+
+    // Physical hand-modified ESCAPE key flicker, hover glow & click press-down spring travel
+    if (this.escapeKeyCapMat && this.escapeKeyGlowLight && this.escapeKeyGroup) {
+      const voltageDip = Math.sin(time * 17.3) * Math.sin(time * 31.7) > 0.86 ? 0.52 : 1.0;
+      const pulse = (0.86 + Math.sin(time * 5.2) * 0.14) * voltageDip;
+      const boost = this.escapeKeyHighlighted ? 1.25 : (this.exitUnlocked ? 1.0 : 0.72);
+      this.escapeKeyCapMat.emissiveIntensity = 0.74 * pulse * boost;
+      this.escapeKeyGlowLight.intensity = 1.28 * pulse * boost;
+
+      this.escapeKeyPressAmount += (this.escapeKeyTargetPress - this.escapeKeyPressAmount) * 0.35;
+      this.escapeKeyGroup.position.y = this.escapeKeyBaseY - this.escapeKeyPressAmount * 0.018;
     }
 
     if (!isActive) return;

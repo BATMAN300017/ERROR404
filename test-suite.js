@@ -139,11 +139,14 @@ function runTests() {
       assert(htmlContent.includes('id="voidEnding"'), `HTML contains cinematic void ending overlay #voidEnding`);
       assert(htmlContent.includes('type="module" src="/js/cinematic-3d.js"'), `HTML loads cinematic 3D engine as ES module`);
 
-      // ── TEST 14: Floor V CCTV Escape Room & Exit Route
+      // ── TEST 14: Dual Entry Points to Bookstore (Opening Screen + Physical ESCAPE Key on CCTV Desk)
+      const cctvCode = fs.readFileSync(path.join(__dirname, 'js/cctv-room.js'), 'utf-8');
       assert(fs.existsSync(path.join(__dirname, 'js/cctv-room.js')), `CCTV monitoring station module exists in js/cctv-room.js`);
-      assert(htmlContent.includes('id="cctvExitOverlay"'), `HTML contains CCTV exit overlay #cctvExitOverlay`);
-      assert(htmlContent.includes('href="/books/"') && htmlContent.includes('RETURN TO THE OUTSIDE WORLD'), `HTML links Floor V CCTV exit cleanly to /books/`);
-      assert(page404Content.includes('id="cctvExitOverlay"') && page404Content.includes('href="/books/"'), `404.html includes identical CCTV exit route to /books/`);
+      assert(htmlContent.includes('id="openingGateOverlay"') && htmlContent.includes('ENTER THE LIGHTHOUSE') && htmlContent.includes('VISIT BOOKSTORE'), `HTML contains pre-experience ENTER THE LIGHTHOUSE & VISIT BOOKSTORE gate`);
+      assert(htmlContent.includes('id="visitBookstoreBtn"') && htmlContent.includes('href="/books/"'), `HTML Visit Bookstore entry links cleanly to /books/`);
+      assert(page404Content.includes('id="openingGateOverlay"') && page404Content.includes('href="/books/"'), `404.html includes identical pre-experience gate & /books/ link`);
+      assert(!htmlContent.includes('id="cctvExitOverlay"') && htmlContent.includes('id="cctvEscapeKeyBtn"') && htmlContent.includes('Escape to the outside world'), `HTML uses accessible physical ESCAPE key hitbox instead of floating screen banner`);
+      assert(cctvCode.includes('buildSurveillanceKeyboard') && cctvCode.includes("'ESCAPE'"), `CCTV room builds physical 3D surveillance keyboard with glowing ESCAPE key`);
 
       // ── TEST 15: Separate NIGHT SHELF Online Bookstore at /books/ (HTTP 200)
       const booksRes = await httpGet('/books/');

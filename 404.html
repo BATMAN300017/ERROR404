@@ -40,10 +40,25 @@
     <div class="cinematic-grain" aria-hidden="true"></div>
 
     <!-- Live Cinematic Subtitles Overlay -->
-    <div class="cinematic-subtitles is-active" id="cinematicSubtitles" aria-live="polite">
+    <div class="cinematic-subtitles" id="cinematicSubtitles" aria-live="polite">
       <span class="subtitle-eyebrow">SOMEWHERE BEYOND THE MAP</span>
       <p class="subtitle-text">There is a place that was never supposed to exist.</p>
     </div>
+
+    <!-- Opening Landing Screen Gate: Enter Horror Experience or Visit Bookstore -->
+    <section class="opening-gate-overlay is-active" id="openingGateOverlay" aria-label="The Last Lighthouse Arrival">
+      <div class="opening-gate-mist" aria-hidden="true"></div>
+      <div class="opening-gate-card">
+        <span class="opening-gate-eyebrow">ERROR 404 &bull; BEYOND THE MAP</span>
+        <h1 class="opening-gate-title">THE LAST LIGHTHOUSE</h1>
+        <p class="opening-gate-lead">THE SEA DOESN'T BRING PEOPLE HERE BY ACCIDENT.</p>
+        <p class="opening-gate-sub">Were you supposed to find this place &mdash; or are you looking for quieter shelves?</p>
+        <div class="opening-gate-actions">
+          <button type="button" class="gate-btn gate-btn--lighthouse" id="enterLighthouseBtn">ENTER THE LIGHTHOUSE</button>
+          <a href="/books/" class="gate-btn gate-btn--bookstore" id="visitBookstoreBtn" aria-label="Visit Bookstore at Night Shelf">VISIT BOOKSTORE</a>
+        </div>
+      </div>
+    </section>
 
     <!-- Timed Survival Escape Prompt (Triggered right after 180° turn) -->
     <div class="escape-prompt-overlay" id="escapePromptOverlay" aria-hidden="true" role="status" aria-live="assertive">
@@ -76,16 +91,8 @@
       </div>
     </div>
 
-    <!-- Floor V CCTV Room Optional Escape Route (Triggered by Monitor 09) -->
-    <aside class="cctv-exit-overlay" id="cctvExitOverlay" aria-hidden="true" aria-label="Exit discovered on CCTV Monitor 09">
-      <div class="cctv-exit-bar">
-        <div class="cctv-exit-meta">
-          <span class="cctv-exit-tag">MONITOR 09 · ROUTE OVERRIDE</span>
-          <p class="cctv-exit-msg" id="cctvExitMsg">AN EXIT HAS BEEN FOUND. YOU CAN LEAVE THIS PLACE.</p>
-        </div>
-        <a href="/books/" class="cctv-exit-btn" id="cctvExitLink" tabindex="-1" aria-label="Return to the outside world and open the Night Shelf online bookstore">RETURN TO THE OUTSIDE WORLD &rarr;</a>
-      </div>
-    </aside>
+    <!-- Interactive Screen-Projected Hitbox over the Physical 3D ESCAPE Key on the CCTV Desk -->
+    <button type="button" class="cctv-escape-key-hitbox" id="cctvEscapeKeyBtn" aria-label="Escape to the outside world" title="ESCAPE" tabindex="-1" hidden></button>
 
     <!-- Final Void Revelation Overlay (Act 8) -->
     <div class="cinematic-void-ending" id="voidEnding" aria-hidden="true">
